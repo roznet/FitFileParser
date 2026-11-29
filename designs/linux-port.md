@@ -75,6 +75,8 @@ fit-benchmarks' own `fitparser` agrees on the same machine (single run, warm: 11
    - Example: `developer_id` is 16 bytes but has 15 values in the dump.
    - Arrays are joined before scale is applied, so `time_in_hr_zone` comes out in raw ms (`"439531|1484996|..."`).
    - The `fitjson` contract's `time_in_zone` (bounds, seconds) needs this fixed.
+   - Confirmed with fitdecode on the private ski tour. The first session `time_in_zone` has `hr_zone_high_boundary` = `98,119,143,161,183,201` and `time_in_hr_zone` = 103.001 … 0 s, 7 values. We output `119|143|161|183|201` and 6 raw-ms values, so the 103 s below zone 1 are lost.
+   - The bounds example in health-mcp.md came from this output and inherits the error.
 4. **Array elements are formatted with `NSNumber` `%@`.** Every array in the samples holds integers, so non-integer formatting is untested.
 5. **Two smaller problems in `FitInterpretMesg.m`.** The float64 check compares with `FIT_FLOAT32_INVALID`, and loads are unaligned (`*(FIT_UINT32*)mesg_buf`).
 6. **`FitDevDataParser` converts through `NSNumber`.** It uses `numberWithInt:` for 32-bit unsigned values, so values above 2^31 wrap negative, and `numberWithFloat:` for float32.
