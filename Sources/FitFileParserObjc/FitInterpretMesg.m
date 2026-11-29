@@ -39,6 +39,10 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
     return self.dynamicStringsStore;
 }
 
+-(const FIT_INTERP_FIELD*)fieldsPointer{
+    return &_fields;
+}
+
 -(NSString*)description{
     NSString * mesg = rzfit_objc_string_from_mesg_num(_fields.global_mesg_num);
     return [NSString stringWithFormat:@"<%@:%@(%@) values[%@] dates[%@] strings[%@}>", NSStringFromClass([self class]), mesg, @(_fields.global_mesg_num), @(_fields.double_count),@(_fields.date_count), @(_fields.string_count)  ];
@@ -247,7 +251,7 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
             }
         }
         if( added_double ){
-            if( _fields.double_count < FIT_INTERP_MAX_FIELD ){
+            if( _fields.double_count < FIT_MAX_FIELD_COUNT ){
                 if( field_info.scale != FIT_SCALE_NONE){
                     _fields.double_values[ _fields.double_count ] /= (double) field_info.scale;
                     if( field_info.offset != FIT_OFFSET_NONE ){
@@ -259,12 +263,12 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
             }
         }
         else if( added_string ){
-            if( _fields.string_count < FIT_INTERP_MAX_FIELD ){
+            if( _fields.string_count < FIT_MAX_FIELD_COUNT ){
                 _fields.string_fields[ _fields.string_count ] = field_num;
                 _fields.string_count++;
             }
         }else if( added_date ){
-            if( _fields.date_count < FIT_INTERP_MAX_FIELD ){
+            if( _fields.date_count < FIT_MAX_FIELD_COUNT ){
                 _fields.date_fields[ _fields.date_count ] = field_num;
                 _fields.date_count++;
             }

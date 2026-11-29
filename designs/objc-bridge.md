@@ -41,7 +41,7 @@ Swift FitFile.parseData() -- consumes Obj-C output
 
 ## Patterns
 
-- Garmin SDK files (`fit.h`, `fit_crc.h`, `fit_convert.h`) are kept close to upstream with minimal changes for easier SDK updates.
+- Garmin SDK files (`fit.h`, `fit_crc.h`, `fit_convert.h`) are kept close to upstream (C SDK now at github.com/garmin/fit-c-sdk, `example-sdk/`), but `fit_convert` and `fit.m` carry local patches.
 - Auto-generated files (`rzfit_objc_map`, `rzfit_objc_reference_mesg`) have header comments marking them as generated -- never hand-edit.
 - `fit_config.h` controls SDK compilation options (e.g., enabling developer data support).
 - The `include/` subdirectory contains a copy of `fit_config.h` for module map exposure.
@@ -52,6 +52,10 @@ Swift FitFile.parseData() -- consumes Obj-C output
 - Developer field units come from the FIT file itself (in `field_description` messages), not from Profile.xlsx. They're parsed by `FitDevDataParser` and stored separately.
 - `FIT_MESG_NUM` and other C enums are imported as Swift types but originate in `fit.h`. Their numeric values match the FIT specification.
 - CRC validation happens during parsing. Invalid CRC causes parsing to fail silently (no error thrown, just incomplete data).
+- **Bounds come from the file, not the profile.** A definition can declare up to 255 fields of up to 255 bytes. `fit_convert` keeps a `FIT_MAX_FIELD_COUNT` (255) field table per local message, skips fields once it is full, and in generic (`raw_mesg`) mode skips any field whose data would go past the `FIT_MESG_SIZE` (254) message buffer. `FIT_INTERP_MAX_FIELD` must stay larger than `FIT_MAX_FIELD_COUNT` because `FitInterpretMesg` writes at `*_count` before checking it. `testOversizedDefinitionsDoNotOverflow` covers this; run it with `swift test --sanitize=address` after touching `fit_convert.m`.
+- Generated `rzfit_objc_reference_mesg.m` has `_Static_assert`s that every message struct fits in `FIT_MESG_SIZE` (session is 248 bytes at 21.222). A profile update that breaks this fails the build; raise `FIT_MESG_SIZE` then.
+- From Swift, read `FitInterpretMesg` results through `fieldsPointer()`, not the `fields` property: the property copies the ~7KB struct on every access.
+- `fit_convert.m` carries local patches (`raw_mesg` generic mode, dev data buffer) on top of Garmin's file, so SDK updates must be merged by hand, not copied.
 
 ## References
 

@@ -25,6 +25,10 @@
 
 #define FIT_MESG_SIZE       254
 #define FIT_MESG_DEF_SIZE   278
+// A definition message declares its number of fields in one byte, so 255 is the most a file can
+// define. The table must hold that many: the generic (raw_mesg) path keeps every field from the file,
+// and profile messages (ex: session) can have more than 91 fields.
+#define FIT_MAX_FIELD_COUNT 255
 
 //////////////////////////////////////////////////////////////////////////////////
 // Public Definitions
@@ -76,7 +80,7 @@ typedef struct
    FIT_UINT8 arch;
    FIT_MESG_NUM global_mesg_num;
    FIT_UINT8 num_fields;
-   FIT_FIELD_CONVERT fields[91];
+   FIT_FIELD_CONVERT fields[FIT_MAX_FIELD_COUNT];
 } FIT_MESG_CONVERT;
 
 typedef struct

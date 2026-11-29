@@ -24,21 +24,32 @@ extension FitInterpretMesg {
         var strings : [String:String] = [:]
         var dates   : [String:Date]   = [:]
         
-        let max_fields = Int(FIT_INTERP_MAX_FIELD)
-        
-        let string_fields_lookup = withUnsafeMutablePointer(to: &self.fields.string_fields) { $0.withMemoryRebound(to: FIT_UINT16.self, capacity: max_fields) { $0 } }
-        let double_fields_lookup = withUnsafeMutablePointer(to: &self.fields.double_fields) { $0.withMemoryRebound(to: FIT_UINT16.self, capacity: max_fields) { $0 } }
-        let date_fields_lookup = withUnsafeMutablePointer(to: &self.fields.date_fields) { $0.withMemoryRebound(to: FIT_UINT16.self, capacity: max_fields) { $0 } }
-        
-        let string_values_lookup = withUnsafeMutablePointer(to: &self.fields.string_values) { $0.withMemoryRebound(to: FIT_UINT32.self, capacity: max_fields) { $0 } }
-        let string_types_lookup = withUnsafeMutablePointer(to: &self.fields.string_types) { $0.withMemoryRebound(to: FIT_UINT8.self, capacity: max_fields) { $0 } }
-        let double_values_lookup = withUnsafeMutablePointer(to: &self.fields.double_values) { $0.withMemoryRebound(to: Double.self, capacity: max_fields) { $0 } }
-        let date_values_lookup = withUnsafeMutablePointer(to: &self.fields.date_values) { $0.withMemoryRebound(to: TimeInterval.self, capacity: max_fields) { $0 } }
+        // Read the fields in place through a pointer to the objc ivar: going through the `fields`
+        // property copies the whole struct on every access, and pointers taken with
+        // withUnsafeMutablePointer(to: &self.fields...) dangle once the closure returns
+        let fields_ptr = self.fieldsPointer()
+        let global_mesg_num = fields_ptr.pointee.global_mesg_num
+        let string_count = fields_ptr.pointee.string_count
+        let double_count = fields_ptr.pointee.double_count
+        let date_count = fields_ptr.pointee.date_count
+        let base = UnsafeRawPointer(fields_ptr)
+        func lookup<T>(_ path: PartialKeyPath<FIT_INTERP_FIELD>, _ type: T.Type) -> UnsafePointer<T> {
+            return (base + MemoryLayout<FIT_INTERP_FIELD>.offset(of: path)!).assumingMemoryBound(to: T.self)
+        }
+
+        let string_fields_lookup = lookup(\FIT_INTERP_FIELD.string_fields, FIT_UINT16.self)
+        let double_fields_lookup = lookup(\FIT_INTERP_FIELD.double_fields, FIT_UINT16.self)
+        let date_fields_lookup = lookup(\FIT_INTERP_FIELD.date_fields, FIT_UINT16.self)
+
+        let string_values_lookup = lookup(\FIT_INTERP_FIELD.string_values, FIT_UINT32.self)
+        let string_types_lookup = lookup(\FIT_INTERP_FIELD.string_types, FIT_UINT8.self)
+        let double_values_lookup = lookup(\FIT_INTERP_FIELD.double_values, Double.self)
+        let date_values_lookup = lookup(\FIT_INTERP_FIELD.date_values, TimeInterval.self)
 
         var incomplete : [Int] = []
-        for ii  in 0..<self.fields.string_count{
+        for ii  in 0..<string_count{
             let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: fields.global_mesg_num,
+            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
                                                         field_num: string_fields_lookup[i],
                                                         strings: strings)
             if field != "__INCOMPLETE__" {
@@ -56,7 +67,7 @@ extension FitInterpretMesg {
             }
         }
         for i in incomplete{
-            let field = rzfit_swift_field_num_to_string(mesg_num: fields.global_mesg_num,
+            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
                                                         field_num: string_fields_lookup[i],
                                                         strings: strings)
             if field != "__INCOMPLETE__" {
@@ -67,23 +78,23 @@ extension FitInterpretMesg {
             }
         }
         
-        for ii in 0..<self.fields.double_count{
+        for ii in 0..<double_count{
             let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: fields.global_mesg_num,
+            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
                                                         field_num: double_fields_lookup[i],
                                                         strings: strings)
             doubles[field] = double_values_lookup[i]
         }
-        for ii in 0..<self.fields.date_count{
+        for ii in 0..<date_count{
             let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: fields.global_mesg_num,
+            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
                                                         field_num: date_fields_lookup[i],
                                                         strings: strings)
             dates[field] = Date(timeIntervalSinceReferenceDate: date_values_lookup[i])
         }
 
 
-        let fmesg = FitMessage(mesg_num: self.fields.global_mesg_num, mesg_values: doubles, mesg_enums: strings, mesg_dates: dates)
+        let fmesg = FitMessage(mesg_num: global_mesg_num, mesg_values: doubles, mesg_enums: strings, mesg_dates: dates)
         return fmesg
     }
 }

@@ -256,7 +256,7 @@ FIT_UINT16 Fit_GetFieldOffset(const FIT_MESG_DEF *mesg_def, FIT_UINT8 field_def_
 FIT_FIELD_DEF Fit_GetFieldDef(const FIT_MESG_DEF *mesg_def, FIT_UINT8 field_def_num)
 {
    FIT_FIELD_DEF field_def;
-   const FIT_UINT8 *field_def_ptr = mesg_def->fields;
+   const FIT_UINT8 *field_def_ptr = FIT_NULL;
    FIT_UINT8 field;
 
    field_def.field_def_num = FIT_FIELD_NUM_INVALID;
@@ -265,6 +265,8 @@ FIT_FIELD_DEF Fit_GetFieldDef(const FIT_MESG_DEF *mesg_def, FIT_UINT8 field_def_
 
    if (mesg_def != FIT_NULL)
    {
+      field_def_ptr = mesg_def->fields;
+
       for (field = 0; field < mesg_def->num_fields; field++)
       {
          if (mesg_def->fields[FIT_MESG_DEF_FIELD_OFFSET(field_def_num, field)] == field_def_num)

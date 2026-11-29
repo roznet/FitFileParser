@@ -9,7 +9,9 @@
 #import "fit_config.h"
 #import "fit_convert.h"
 
-#define FIT_INTERP_MAX_FIELD 128
+// Must be larger than FIT_MAX_FIELD_COUNT: values are written at index *_count before the count is
+// checked against this limit, so the count must never be able to reach it
+#define FIT_INTERP_MAX_FIELD (FIT_MAX_FIELD_COUNT+1)
 // Note this assume there are less than 0xFE type, currently number is 164...
 #define FIT_TYPE_DYNAMIC_STRING 0xFF
 #define FIT_TYPE_PENDING 0xFE
@@ -41,5 +43,8 @@ extern FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * _Nonnull  interp, 
 @property (nonatomic,readonly,nonnull) NSArray<NSString*>* dynamicStrings;
 
 -(BOOL)interpret:(nonnull FIT_CONVERT_STATE*)state;
+/// Pointer to the fields of the last interpreted message, valid as long as this object.
+/// Use from swift instead of `fields`, which copies the (large) struct on every access
+-(nonnull const FIT_INTERP_FIELD*)fieldsPointer;
 
 @end

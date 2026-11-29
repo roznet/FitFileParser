@@ -220,3 +220,52 @@ extension FitFileParserSwiftTests {
         XCTAssertEqual(rzfit_swift_string_for_type(fit_type: 1, val: 4), "activity")
     }
 }
+
+extension FitFileParserSwiftTests {
+    /// Build a minimal fit file with one definition on local message 15 (the last slot of the
+    /// conversion table, so an overflow goes past the decoder state) and one data message.
+    /// Each field is a byte array of `size` bytes with field numbers 0..<fields.
+    func makeFitFile(globalMesgNum: UInt16, fields: Int, size: UInt8) -> Data {
+        var body = Data()
+        body.append(contentsOf: [0x40 | 0x0F, 0, 0, UInt8(globalMesgNum & 0xFF), UInt8(globalMesgNum >> 8), UInt8(fields)])
+        for i in 0..<fields {
+            body.append(contentsOf: [UInt8(i), size, 0x0D])
+        }
+        body.append(0x0F)
+        body.append(Data(repeating: 0x01, count: fields * Int(size)))
+        var header = Data([14, 0x20, 0xE8, 0x03])
+        var dataSize = UInt32(body.count)
+        header.append(Data(bytes: &dataSize, count: 4))
+        header.append(contentsOf: Array(".FIT".utf8))
+        header.append(contentsOf: [0, 0])
+        // crc left invalid: the decoder reports an error at the end, after the messages
+        return header + body + Data([0, 0])
+    }
+
+    /// Definitions come from the file: up to 255 fields of up to 255 bytes. The decoder used to
+    /// store them in a 91 entry table and a 254 byte buffer without checks, a crafted file
+    /// overwrote the decoder state and crashed (.generic), and a session message with more
+    /// than 91 fields of the profile overflowed the table (.fast).
+    func testOversizedDefinitionsDoNotOverflow() {
+        let cases : [(UInt16, Int, UInt8)] = [
+            (20, 100, 1),   // record, more fields than the old table
+            (20, 255, 1),   // record, max fields, 255 bytes of data: last one does not fit the buffer
+            (20, 20, 20),   // record, 400 bytes of data
+            (20, 255, 255), // record, max everything
+            (18, 255, 1),   // session, matches all the 101 fields of the profile in .fast
+        ]
+        for (mesgNum, fields, size) in cases {
+            for parsingType in [FitFile.ParsingType.generic, .fast] {
+                let fit = FitFile(data: makeFitFile(globalMesgNum: mesgNum, fields: fields, size: size), parsingType: parsingType)
+                let name = "mesg \(mesgNum) fields \(fields) size \(size) \(parsingType)"
+                XCTAssertLessThanOrEqual(fit.messages.count, 1, name)
+                if fields * Int(size) <= 255 {
+                    XCTAssertEqual(fit.messages.count, 1, name)
+                }
+            }
+        }
+        // the fields that fit are still decoded in .generic
+        let fit = FitFile(data: makeFitFile(globalMesgNum: 18, fields: 255, size: 1), parsingType: .generic)
+        XCTAssertGreaterThan(fit.messages.first?.interpretedFieldKeys().count ?? 0, 91)
+    }
+}

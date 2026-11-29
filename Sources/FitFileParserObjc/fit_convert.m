@@ -37,6 +37,7 @@
 
 void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
     FIT_UINT8 *mesg_buf = state->u.mesg;
+    FIT_UINT8 *mesg_buf_end = state->u.mesg + FIT_MESG_SIZE;
     FIT_UINT8 field;
 
     FIT_UINT8 num_fields = state->convert_table[state->mesg_index].num_fields;
@@ -56,6 +57,9 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
 
        for (field_size = 0; field_size < state->convert_table[state->mesg_index].fields[field].size; field_size += base_type_size)
        {
+          // size from the file may not be a multiple of the base type size, never write past the buffer
+          if (mesg_buf + base_type_size > mesg_buf_end)
+             return ;
           memcpy(mesg_buf, fit_base_type_invalids[base_type_num], base_type_size);
           mesg_buf += base_type_size;
        }
@@ -328,7 +332,8 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
          case FIT_CONVERT_DECODE_FIELD_DEF:
             state->field_num = FIT_FIELD_NUM_INVALID;
 
-            if (state->mesg_index < FIT_LOCAL_MESGS)
+            // Skip fields once the conversion table is full (field_num stays invalid so the field is ignored)
+            if (state->mesg_index < FIT_LOCAL_MESGS && state->convert_table[state->mesg_index].num_fields < FIT_MAX_FIELD_COUNT)
             {
                    if( state->raw_mesg){
                        state->field_num = datum;
@@ -376,7 +381,13 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
                if (state->field_num != FIT_FIELD_NUM_INVALID)
                {
                    if( state->raw_mesg ){
-                       state->convert_table[state->mesg_index].fields[state->convert_table[state->mesg_index].num_fields].size = datum;
+                       // in raw mode the local offset is the offset in the file record, skip fields
+                       // whose data would not fit in the local message buffer
+                       if( state->convert_table[state->mesg_index].fields[state->convert_table[state->mesg_index].num_fields].offset_local + datum > FIT_MESG_SIZE ){
+                           state->field_num = FIT_FIELD_NUM_INVALID;
+                       }else{
+                           state->convert_table[state->mesg_index].fields[state->convert_table[state->mesg_index].num_fields].size = datum;
+                       }
                    }else{
                        if (datum < state->convert_table[state->mesg_index].fields[state->convert_table[state->mesg_index].num_fields].size)
                            state->convert_table[state->mesg_index].fields[state->convert_table[state->mesg_index].num_fields].size = datum;

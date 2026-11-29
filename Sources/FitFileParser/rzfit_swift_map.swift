@@ -10992,8 +10992,7 @@ fileprivate func rzfit_swift_string_dict_for_file_id( ptr : UnsafePointer<FIT_FI
   var rv : [String:String] = [:]
   var x : FIT_FILE_ID_MESG = ptr.pointee
   let product_name = withUnsafeBytes(of: &x.product_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !product_name.isEmpty {
     rv[ "product_name" ] = product_name
@@ -11063,8 +11062,7 @@ fileprivate func rzfit_swift_string_dict_for_software( ptr : UnsafePointer<FIT_S
   var rv : [String:String] = [:]
   var x : FIT_SOFTWARE_MESG = ptr.pointee
   let part_number = withUnsafeBytes(of: &x.part_number) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !part_number.isEmpty {
     rv[ "part_number" ] = part_number
@@ -11148,8 +11146,7 @@ fileprivate func rzfit_swift_string_dict_for_file_capabilities( ptr : UnsafePoin
   var rv : [String:String] = [:]
   var x : FIT_FILE_CAPABILITIES_MESG = ptr.pointee
   let directory = withUnsafeBytes(of: &x.directory) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !directory.isEmpty {
     rv[ "directory" ] = directory
@@ -11375,8 +11372,7 @@ fileprivate func rzfit_swift_string_dict_for_user_profile( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_USER_PROFILE_MESG = ptr.pointee
   let friendly_name = withUnsafeBytes(of: &x.friendly_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !friendly_name.isEmpty {
     rv[ "friendly_name" ] = friendly_name
@@ -11636,8 +11632,7 @@ fileprivate func rzfit_swift_string_dict_for_bike_profile( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_BIKE_PROFILE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11713,8 +11708,7 @@ fileprivate func rzfit_swift_string_dict_for_connectivity( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_CONNECTIVITY_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11762,8 +11756,7 @@ fileprivate func rzfit_swift_string_dict_for_sport( ptr : UnsafePointer<FIT_SPOR
   var rv : [String:String] = [:]
   var x : FIT_SPORT_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11795,8 +11788,7 @@ fileprivate func rzfit_swift_string_dict_for_hr_zone( ptr : UnsafePointer<FIT_HR
   var rv : [String:String] = [:]
   var x : FIT_HR_ZONE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11825,8 +11817,7 @@ fileprivate func rzfit_swift_string_dict_for_speed_zone( ptr : UnsafePointer<FIT
   var rv : [String:String] = [:]
   var x : FIT_SPEED_ZONE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11855,8 +11846,7 @@ fileprivate func rzfit_swift_string_dict_for_cadence_zone( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_CADENCE_ZONE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11885,8 +11875,7 @@ fileprivate func rzfit_swift_string_dict_for_power_zone( ptr : UnsafePointer<FIT
   var rv : [String:String] = [:]
   var x : FIT_POWER_ZONE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -11960,8 +11949,7 @@ fileprivate func rzfit_swift_string_dict_for_dive_settings( ptr : UnsafePointer<
   var rv : [String:String] = [:]
   var x : FIT_DIVE_SETTINGS_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -12537,8 +12525,7 @@ fileprivate func rzfit_swift_string_dict_for_session( ptr : UnsafePointer<FIT_SE
   var rv : [String:String] = [:]
   var x : FIT_SESSION_MESG = ptr.pointee
   let sport_profile_name = withUnsafeBytes(of: &x.sport_profile_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !sport_profile_name.isEmpty {
     rv[ "sport_profile_name" ] = sport_profile_name
@@ -12571,8 +12558,7 @@ fileprivate func rzfit_swift_string_dict_for_session( ptr : UnsafePointer<FIT_SE
     rv[ "pool_length_unit" ] = rzfit_swift_string_from_display_measure(x.pool_length_unit)
   }
   let opponent_name = withUnsafeBytes(of: &x.opponent_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !opponent_name.isEmpty {
     rv[ "opponent_name" ] = opponent_name
@@ -13575,8 +13561,7 @@ fileprivate func rzfit_swift_string_dict_for_device_info( ptr : UnsafePointer<FI
   var rv : [String:String] = [:]
   var x : FIT_DEVICE_INFO_MESG = ptr.pointee
   let product_name = withUnsafeBytes(of: &x.product_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !product_name.isEmpty {
     rv[ "product_name" ] = product_name
@@ -13616,8 +13601,7 @@ fileprivate func rzfit_swift_string_dict_for_device_info( ptr : UnsafePointer<FI
     rv[ "sensor_position" ] = rzfit_swift_string_from_body_location(x.sensor_position)
   }
   let descriptor = withUnsafeBytes(of: &x.descriptor) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !descriptor.isEmpty {
     rv[ "descriptor" ] = descriptor
@@ -13788,8 +13772,7 @@ fileprivate func rzfit_swift_string_dict_for_weather_conditions( ptr : UnsafePoi
   var rv : [String:String] = [:]
   var x : FIT_WEATHER_CONDITIONS_MESG = ptr.pointee
   let location = withUnsafeBytes(of: &x.location) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !location.isEmpty {
     rv[ "location" ] = location
@@ -13825,8 +13808,7 @@ fileprivate func rzfit_swift_string_dict_for_weather_alert( ptr : UnsafePointer<
   var rv : [String:String] = [:]
   var x : FIT_WEATHER_ALERT_MESG = ptr.pointee
   let report_id = withUnsafeBytes(of: &x.report_id) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !report_id.isEmpty {
     rv[ "report_id" ] = report_id
@@ -13869,8 +13851,7 @@ fileprivate func rzfit_swift_string_dict_for_nmea_sentence( ptr : UnsafePointer<
   var rv : [String:String] = [:]
   var x : FIT_NMEA_SENTENCE_MESG = ptr.pointee
   let sentence = withUnsafeBytes(of: &x.sentence) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !sentence.isEmpty {
     rv[ "sentence" ] = sentence
@@ -13963,8 +13944,7 @@ fileprivate func rzfit_swift_string_dict_for_video_title( ptr : UnsafePointer<FI
   var rv : [String:String] = [:]
   var x : FIT_VIDEO_TITLE_MESG = ptr.pointee
   let text = withUnsafeBytes(of: &x.text) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !text.isEmpty {
     rv[ "text" ] = text
@@ -13996,8 +13976,7 @@ fileprivate func rzfit_swift_string_dict_for_video_description( ptr : UnsafePoin
     rv[ "message_index" ] = rzfit_swift_string_from_message_index(x.message_index)
   }
   let text = withUnsafeBytes(of: &x.text) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !text.isEmpty {
     rv[ "text" ] = text
@@ -14050,15 +14029,13 @@ fileprivate func rzfit_swift_string_dict_for_field_description( ptr : UnsafePoin
   var rv : [String:String] = [:]
   var x : FIT_FIELD_DESCRIPTION_MESG = ptr.pointee
   let field_name = withUnsafeBytes(of: &x.field_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !field_name.isEmpty {
     rv[ "field_name" ] = field_name
   }
   let units = withUnsafeBytes(of: &x.units) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !units.isEmpty {
     rv[ "units" ] = units
@@ -14118,8 +14095,7 @@ fileprivate func rzfit_swift_string_dict_for_course( ptr : UnsafePointer<FIT_COU
   var rv : [String:String] = [:]
   var x : FIT_COURSE_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -14166,8 +14142,7 @@ fileprivate func rzfit_swift_string_dict_for_course_point( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_COURSE_POINT_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -14214,15 +14189,13 @@ fileprivate func rzfit_swift_string_dict_for_segment_id( ptr : UnsafePointer<FIT
   var rv : [String:String] = [:]
   var x : FIT_SEGMENT_ID_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
   }
   let uuid = withUnsafeBytes(of: &x.uuid) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !uuid.isEmpty {
     rv[ "uuid" ] = uuid
@@ -14268,8 +14241,7 @@ fileprivate func rzfit_swift_string_dict_for_segment_leaderboard_entry( ptr : Un
     rv[ "message_index" ] = rzfit_swift_string_from_message_index(x.message_index)
   }
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -14589,8 +14561,7 @@ fileprivate func rzfit_swift_string_dict_for_segment_lap( ptr : UnsafePointer<FI
   var rv : [String:String] = [:]
   var x : FIT_SEGMENT_LAP_MESG = ptr.pointee
   let name = withUnsafeBytes(of: &x.name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !name.isEmpty {
     rv[ "name" ] = name
@@ -14623,8 +14594,7 @@ fileprivate func rzfit_swift_string_dict_for_segment_lap( ptr : UnsafePointer<FI
     rv[ "status" ] = rzfit_swift_string_from_segment_lap_status(x.status)
   }
   let uuid = withUnsafeBytes(of: &x.uuid) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !uuid.isEmpty {
     rv[ "uuid" ] = uuid
@@ -14677,8 +14647,7 @@ fileprivate func rzfit_swift_string_dict_for_segment_file( ptr : UnsafePointer<F
     rv[ "message_index" ] = rzfit_swift_string_from_message_index(x.message_index)
   }
   let file_uuid = withUnsafeBytes(of: &x.file_uuid) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !file_uuid.isEmpty {
     rv[ "file_uuid" ] = file_uuid
@@ -14711,8 +14680,7 @@ fileprivate func rzfit_swift_string_dict_for_workout( ptr : UnsafePointer<FIT_WO
     rv[ "capabilities" ] = rzfit_swift_string_from_workout_capabilities(x.capabilities)
   }
   let wkt_name = withUnsafeBytes(of: &x.wkt_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !wkt_name.isEmpty {
     rv[ "wkt_name" ] = wkt_name
@@ -14961,8 +14929,7 @@ fileprivate func rzfit_swift_string_dict_for_workout_step( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   var x : FIT_WORKOUT_STEP_MESG = ptr.pointee
   let wkt_step_name = withUnsafeBytes(of: &x.wkt_step_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !wkt_step_name.isEmpty {
     rv[ "wkt_step_name" ] = wkt_step_name
@@ -15028,8 +14995,7 @@ fileprivate func rzfit_swift_string_dict_for_workout_step( ptr : UnsafePointer<F
     rv[ "message_index" ] = rzfit_swift_string_from_message_index(x.message_index)
   }
   let notes = withUnsafeBytes(of: &x.notes) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !notes.isEmpty {
     rv[ "notes" ] = notes
@@ -15073,8 +15039,7 @@ fileprivate func rzfit_swift_string_dict_for_exercise_title( ptr : UnsafePointer
   var rv : [String:String] = [:]
   var x : FIT_EXERCISE_TITLE_MESG = ptr.pointee
   let wkt_step_name = withUnsafeBytes(of: &x.wkt_step_name) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !wkt_step_name.isEmpty {
     rv[ "wkt_step_name" ] = wkt_step_name
@@ -15612,8 +15577,7 @@ fileprivate func rzfit_swift_string_dict_for_exd_data_field_configuration( ptr :
   var rv : [String:String] = [:]
   var x : FIT_EXD_DATA_FIELD_CONFIGURATION_MESG = ptr.pointee
   let title = withUnsafeBytes(of: &x.title) { (rawPtr) -> String in
-    let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)
-    return String(cString: ptr)
+    return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)
   }
   if !title.isEmpty {
     rv[ "title" ] = title

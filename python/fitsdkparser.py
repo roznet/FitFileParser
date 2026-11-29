@@ -651,9 +651,9 @@ class Field:
 
             elif self.is_string:
                 lines = first_line_with_annotate_comment(prefix,ctx.annotate)
+                # a string that fills the whole field has no terminating zero: only read the field bytes
                 lines.extend( [ prefix + 'let {} = withUnsafeBytes(of: &x.{}) {{ (rawPtr) -> String in'.format(self.member,self.member),
-                          prefix + '  let ptr = rawPtr.baseAddress!.assumingMemoryBound(to: CChar.self)',
-                          prefix + '  return String(cString: ptr)',
+                          prefix + '  return String(decoding: rawPtr.prefix(while: { $0 != 0 }), as: UTF8.self)',
                           prefix + '}',
                           prefix + 'if !{}.isEmpty {{'.format( self.member, self.member ),
                           prefix + '  rv[ "{}" ] = {}'.format( self.member, self.member ),
@@ -1889,12 +1889,21 @@ class Command :
             '// This file is auto generated, Do not edit',
             '',
             '#include "{}"'.format( objc_header ),
+            '#include "fit_convert.h"',
             '',
+            '// The decoder copies each message into a buffer of FIT_MESG_SIZE bytes and keeps',
+            '// at most FIT_MAX_FIELD_COUNT fields: fail the build if a new profile exceeds either',
         ]
         messages = self.context.arg_messages()
         for m in messages:
+            num_fields = len( [ f for f in m.fields if f.include ] )
+            if num_fields:
+                rv.append( '_Static_assert(sizeof({0}) <= FIT_MESG_SIZE, "{0} larger than FIT_MESG_SIZE");'.format( m.struct_name ) )
+                rv.append( '_Static_assert({1} <= FIT_MAX_FIELD_COUNT, "{0} has more than FIT_MAX_FIELD_COUNT fields");'.format( m.struct_name, num_fields ) )
+        rv.append( '' )
+        for m in messages:
             rv.extend( m.objc_mesg_def(self.context) )
-            
+
         rv.extend( self.context.objc_fit_mesg_defs() )
 
         oof.write( '\n'.join( rv ) )

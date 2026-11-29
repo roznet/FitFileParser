@@ -60,7 +60,7 @@ swift test
 - Profile.xlsx format changes between SDK versions can break the parser. The Python script may need updates when Garmin changes the Excel structure.
 - Since the github `fit-sdk-tools` releases (21.2xx), every cell is text: empty cells are `''` and numbers are strings. `Profile.normalize_rows` converts back to `None`/int/float, only in numeric columns so numeric value names (climbing grades `"1"`, `"2"`) stay strings.
 - Some types have numeric value names that collide with values in the bidirectional reverse map; the generator keeps the first case only.
-- `fit-sdk-tools` has no C sources, so `fit.h`/`fit.m`/`fit_crc`/`fit_convert` stay at the last full-SDK version (21.158). They are the generic decoder and nothing depends on their `FIT_PROFILE_VERSION`; use a full SDK zip with `fitsdkupdate.py` if they ever need refreshing.
+- `fit-sdk-tools` has no C sources; they are in github.com/garmin/fit-c-sdk (`example-sdk/`). The vendored `fit.h`/`fit.m`/`fit_crc`/`fit_convert` are still stamped 21.158: diffed against 21.222 the only real changes were a field count bound and a NULL check in `Fit_GetFieldDef`, both ported by hand (see [Obj-C Bridge](./objc-bridge.md) for the local patches that prevent copying the files).
 - The generated Swift files are large enough to slow down Xcode indexing. This is expected.
 - Any conversion the generator emits on values read from the file must be non-trapping (`exactly:` with a fallback). The base type comes from the file's definition message, not from Profile.xlsx, so values can be wider than the profile type.
 - Component fields (e.g., compressed_speed_distance) require special handling in the generator -- they pack multiple logical fields into one physical field with bit offsets.
