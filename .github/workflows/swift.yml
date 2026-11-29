@@ -6,14 +6,87 @@ on:
   pull_request:
     branches: [ main ]
 
+# The Linux toolchain and the Static Linux SDK must be the exact same version: keep the
+# swift:6.4.3 container tags below and the SDK URL/checksum in step.
+env:
+  STATIC_SDK_URL: https://download.swift.org/swift-6.4.3-release/static-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz
+  STATIC_SDK_CHECKSUM: 529e6982974de78793c8348c1459105a772f54b464a51edf074e5b9c4bfe7c73
+
 jobs:
-  build:
-
+  macos:
     runs-on: macos-latest
-
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Build
       run: swift build -v
-    - name: Run tests
-      run: swift test -v
+    - name: Run tests (golden outputs included)
+      run: swift test
+
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build
+      run: swift build
+    - name: Run tests (golden outputs must match the macOS references)
+      run: swift test
+    - name: Benchmark (for the log, not a gate)
+      run: |
+        swift build -c release --product fitjson
+        .build/release/fitjson bench Tests/FitFileParserSwiftTests/samples/sample.fit -n 20
+        .build/release/fitjson bench Tests/FitFileParserSwiftTests/samples/large.fit -n 10
+
+  static:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install the Static Linux SDK
+      # curl resumes and retries; swift sdk install's own download can time out on this file
+      run: |
+        apt-get update -qq && apt-get install -y -qq curl
+        curl -sSfL --retry 5 --retry-delay 5 -C - -o static-sdk.tar.gz "$STATIC_SDK_URL"
+        echo "$STATIC_SDK_CHECKSUM  static-sdk.tar.gz" | sha256sum -c -
+        swift sdk install static-sdk.tar.gz
+    - name: Build static fitjson
+      # no debug info and stripped: 57 MB instead of 141 MB (Foundation and ICU are inside)
+      run: |
+        flags="-c release --product fitjson --swift-sdk x86_64-swift-linux-musl -Xswiftc -gnone -Xlinker -s"
+        swift build $flags
+        cp "$(swift build $flags --show-bin-path)/fitjson" fitjson-linux-x86_64
+    - uses: actions/upload-artifact@v4
+      with:
+        name: fitjson-linux-x86_64
+        path: fitjson-linux-x86_64
+
+  # The static binary must run with no Swift runtime, in the kind of image the server uses,
+  # and give the golden outputs.
+  static-check:
+    needs: static
+    runs-on: ubuntu-latest
+    container: php:8-cli
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: fitjson-linux-x86_64
+    - name: Compare dumps with the golden references
+      run: |
+        chmod +x fitjson-linux-x86_64
+        samples=Tests/FitFileParserSwiftTests/samples
+        golden=Tests/FitFileParserSwiftTests/golden
+        status=0
+        for f in "$samples"/*.fit; do
+          name=$(basename "$f")
+          for mode in fast generic; do
+            ./fitjson-linux-x86_64 dump "$f" --mode $mode > out.jsonl
+            if [ -f "$golden/$name.$mode.jsonl" ]; then
+              cmp -s out.jsonl "$golden/$name.$mode.jsonl" && echo "same    $name $mode" || { echo "DIFFERS $name $mode"; status=1; }
+            else
+              sha=$(sha256sum out.jsonl | cut -c1-64)
+              grep -q "\"$sha\"" "$golden/$name.$mode.summary.json" && echo "same    $name $mode (sha256)" || { echo "DIFFERS $name $mode"; status=1; }
+            fi
+          done
+        done
+        exit $status
