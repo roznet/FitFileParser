@@ -7,7 +7,7 @@
 
 #import <Foundation/Foundation.h>
 #import "fit_convert.h"
-#import "rzfit_objc_map.h"
+#import "rzfit_c_field_info.h"
 #import "FitInterpretMesg.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,11 +56,6 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
     return &_fields;
 }
 
--(NSString*)description{
-    NSString * mesg = rzfit_objc_string_from_mesg_num(_fields.global_mesg_num);
-    return [NSString stringWithFormat:@"<%@:%@(%@) values[%@] dates[%@] strings[%@}>", NSStringFromClass([self class]), mesg, @(_fields.global_mesg_num), @(_fields.double_count),@(_fields.date_count), @(_fields.string_count)  ];
-}
-
 -(BOOL)interpret:(nonnull FIT_CONVERT_STATE*)state{
 
     _fields.date_count = 0;
@@ -85,7 +80,7 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
             continue;
         
         base_type_size = fit_base_type_sizes[base_type_num];
-        FIT_FIELD_INFO field_info = rzfit_objc_field_info( global_mesg_num, field_num, &_fields );
+        FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, &_fields );
         BOOL added_double = false;
         BOOL added_string = false;
         BOOL added_date   = false;
@@ -306,7 +301,7 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
     for (field = 0; field < _fields.string_count; field++){
         if( _fields.string_types[ field ] == FIT_TYPE_PENDING ){
             FIT_UINT16 field_num = _fields.string_fields[ field ];
-            FIT_FIELD_INFO field_info = rzfit_objc_field_info( global_mesg_num, field_num, &_fields );
+            FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, &_fields );
             _fields.string_types[ field ] = field_info.fit_type;
 
         }

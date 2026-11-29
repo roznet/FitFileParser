@@ -317,33 +317,6 @@ class Type :
         
         return rv
     
-    def objc_fname_to_string(self):
-        return 'rzfit_objc_string_from_{}'.format( self.name )
-
-    def objc_func_to_string(self,fileprivate=True):
-        var_name = fix_variable_name( self.name )
-        rv = first_line_with_annotate_comment('',annotate = self.annotate)
-        rv.extend( [ '{}NSString * {}( {} {} ){{'.format( 'static ' if fileprivate else '', self.objc_fname_to_string(), self.objc_type(), var_name ),
-               '  switch({}){{'.format( var_name )
-               ] )
-        for d in self.values:
-            rv.append( '    case {}: return @"{}";'.format( d['value'], d['name'] ) )
-        rv.extend( [   '    default: return [NSString stringWithFormat:@"{}_%u", (unsigned int){}];'.format( self.name, var_name ),
-                     '  }',
-                     '}',
-                     '',
-                     ''
-                     ] )
-        return rv
-
-    def objc_stmt_case_type_function_call(self):
-        rv = first_line_with_annotate_comment('    ', annotate = self.annotate )
-        rv.extend( [ 
-               '     case {}: return {}( ({}) val);'.format( self.type_num, self.objc_fname_to_string(), self.objc_type() ),
-               
-               ] )
-        return rv
-    
 class Field:
     '''
     field_num: field number (ex: 1)
@@ -877,34 +850,6 @@ class Field:
 
         return rv;
 
-    def objc_stmt_case_to_string(self,ctx,message):
-        if self.references:
-            rv = [ '    case {}:'.format( self.field_num ),
-                   '    {' ]
-            if_statement = 'if'
-
-            rv.extend( self.objc_stmt_build_references_variables(ctx,message) );
-                       
-            for r in self.references:
-                if not r.reference_field:
-                    logging.error( 'bug', self.name, r.name )
-                for (onefield, oneval) in zip( r.reference_field, r.reference_field_value ):
-                    rv.extend( [ '      {}( {} == {} ){{ // {} '.format( if_statement, onefield, message.type_for_field(ctx,onefield).value_for_string(oneval),oneval ),
-                                 '         return @"{}";'.format( r.name ),
-                                ] )
-                    if_statement = '}else if'
-            if if_statement == 'if':
-                rv.append( '    }' )
-            else:
-                rv.extend( [ '      }else{',
-                             '        return @"{}";'.format( self.name ),
-                             '      }'
-                            ])
-            rv.append( '    }' )
-            return rv
-        else:
-            return [ '    case {}: return @"{}";'.format( self.field_num, self.name ) ]
-       
     def objc_expr_fit_field_info(self,ctx,pending=False):
         rv = None
         scale = 0
@@ -1190,28 +1135,8 @@ class Message:
         return rv
     
     #--- objc message
-    def objc_fname_field_num_to_string(self):
-        return 'rzfit_objc_field_num_to_string_for_{}'.format( self.name )
-            
-    def objc_func_field_num_to_string(self,ctx):
-        rv = first_line_with_annotate_comment('',ctx.annotate)
-
-        if self.has_switched_field():
-            rv.append( 'static NSString * {}( FIT_UINT8 field_num, FIT_INTERP_FIELD * interp ){{'.format( self.objc_fname_field_num_to_string() ) ),
-        else:
-            rv.append( 'static NSString * {}( FIT_UINT8 field_num ){{'.format( self.objc_fname_field_num_to_string() ) )
-        rv.append( '  switch( field_num ){'  )
-        for field in self.fields:
-            rv.extend( field.objc_stmt_case_to_string(ctx,self) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"{}_field_num_%u", (unsigned int)field_num];'.format( self.name) ,
-                     '  }',
-                     '}',
-                     '',
-                     ] )
-        return rv
-
     def objc_fname_field_info(self):
-        return 'rzfit_objc_field_info_for_{}'.format( self.name )
+        return 'rzfit_c_field_info_for_{}'.format( self.name )
 
     def objc_func_field_info(self, ctx ):
         needed = []
@@ -1485,7 +1410,7 @@ class Profile:
         
     #---- objc context
     def objc_fname_field_info(self):
-        return 'rzfit_objc_field_info'
+        return 'rzfit_c_field_info'
     
     def objc_func_field_info(self):
         rv = first_line_with_annotate_comment('',self.annotate)
@@ -1505,70 +1430,6 @@ class Profile:
                      ] )
         return rv
             
-
-    def objc_fname_unit_to_string(self):
-        return 'rzfit_objc_unit_to_string'
-    
-    def objc_func_unit_to_string(self):
-        rv = first_line_with_annotate_comment('',self.annotate)
-        rv.extend( [ 'NSString * {}( FIT_UNIT fit_unit ){{'.format( self.objc_fname_unit_to_string() ),
-               '  switch( fit_unit ){'
-               ] )
-        ordered = sorted( self.units.keys(), key=lambda x: self.units[x] )
-        for k in ordered:
-            rv.append( '    case {}: return @"{}";'.format( self.units[k], k.replace( '\n','' ) ) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"FIT_UNIT_%u", (unsigned int)fit_unit];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
-
-    def objc_fname_type_to_string(self):
-        return 'rzfit_objc_type_to_string'
-    
-    def objc_func_type_to_string(self):
-        rv = first_line_with_annotate_comment('',self.annotate)
-        rv.extend( [ 'NSString * {}( FIT_TYPE fit_type, FIT_UINT32 val ){{'.format( self.objc_fname_type_to_string() ),
-               '  switch( fit_type ){'
-               ] )
-        ordered = self.ordered_types()
-        for k in ordered:
-            rv.extend( self.types[k].objc_stmt_case_type_function_call() )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"FIT_TYPE_%u_VALUE_%u", (unsigned int)fit_type, (unsigned int)val];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
-
-    def objc_fname_field_num_to_string(self):
-        return 'rzfit_objc_field_num_to_string'
-    
-    def objc_func_field_num_to_string(self):
-        mesg_num = self.types['mesg_num']
-        rv = first_line_with_annotate_comment('',self.annotate)
-
-        rv.extend( [ 'NSString * {}( FIT_UINT16 global_mesg_num, FIT_UINT16 field, FIT_INTERP_FIELD * interp ){{'.format( self.objc_fname_field_num_to_string() ),
-               '  switch( global_mesg_num ){'
-               ] )
-        for t in mesg_num.values:
-            mesg_name = t['name']
-            if mesg_name not in self.messages:
-                if self.verbose:
-                    logging.debug( 'Message {} in mesg_num type has no definition, skipping for objc'.format( mesg_name ) )
-            else:
-                mesg = self.messages[ mesg_name ]
-                if mesg.has_switched_field():
-                    rv.append( '   case {}: return {}(field,interp);'.format( t['value'], mesg.objc_fname_field_num_to_string() ) )
-                else:
-                    rv.append( '   case {}: return {}(field);'.format( t['value'], mesg.objc_fname_field_num_to_string() ) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"MESG_NUM_%u_FIELD_%u", (unsigned int)global_mesg_num, (unsigned int)field];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
 
     def objc_var_fit_mesg_defs(self):
         return 'reference_mesg_defs'
@@ -1879,8 +1740,8 @@ class Command :
 
     def generate_objc_mesg_def(self):
         objc_dir = self.args.objcdir
-        objc_file_name = os.path.join( objc_dir, 'rzfit_objc_reference_mesg.m' )
-        objc_header = 'rzfit_objc_reference_mesg.h'
+        objc_file_name = os.path.join( objc_dir, 'rzfit_c_reference_mesg.c' )
+        objc_header = 'rzfit_c_reference_mesg.h'
         objc_header_name = os.path.join( objc_dir, objc_header )
         logging.info( 'Writing {}'.format( objc_file_name ) )
         oof = open( objc_file_name, 'w')
@@ -1930,43 +1791,29 @@ class Command :
         ooh.write( '\n'.join( rv ) )
 
     def generate_objc_file(self):
+        # Plain C (no Foundation) so the library builds on Linux. Only the field info
+        # tables are needed in C: names and enum strings come from the generated Swift.
         objc_dir = self.args.objcdir
-        objc_file_name = os.path.join( objc_dir, 'rzfit_objc_map.m' )
-        objc_header = 'rzfit_objc_map.h'
-        
+        objc_file_name = os.path.join( objc_dir, 'rzfit_c_field_info.c' )
+        objc_header = 'rzfit_c_field_info.h'
+
         logging.info( 'Writing {}'.format( objc_file_name ) )
-        
+
         oof = open( objc_file_name, 'w')
 
         rv = [
             '// This file is auto generated, Do not edit',
             '',
-            '@import Foundation;',
             '#include "{}"'.format( objc_header ),
-            ''
-            '#pragma mark - types conversion section\n',
+            '',
+            '// MARK: - message field info',
         ]
-                         
-        for (n,t) in self.context.types.items():
-            if t.name != 'mesg_num':
-                rv.extend( t.objc_func_to_string() )
 
-        rv.append( '#pragma mark - message field info' )
-        
         for (n,m) in self.context.messages.items():
             rv.extend( m.objc_func_field_info(self.context) )
 
-        rv.append( '#pragma mark - message field name conversion section' )
+        rv.append( '// MARK: - public section' )
 
-        for (n,m) in self.context.messages.items():
-            rv.extend( m.objc_func_field_num_to_string(self.context) )
-
-        rv.append( '#pragma mark - public section' )
-
-        rv.extend( self.context.types['mesg_num'].objc_func_to_string(fileprivate=False) )
-        rv.extend( self.context.objc_func_unit_to_string() )
-        rv.extend( self.context.objc_func_field_num_to_string() )
-        rv.extend( self.context.objc_func_type_to_string() )
         rv.extend( self.context.objc_func_field_info() )
 
         oof.write( '\n'.join( rv ) )
@@ -2000,7 +1847,7 @@ if __name__ == "__main__":
     commands = {
         'message':{'attr':'cmd_message','help':'Show message information'},
         'type':{'attr':'cmd_type','help':'Show type information'},
-        'generate':{'attr':'cmd_generate','help':'Generate swift and objective c files'},
+        'generate':{'attr':'cmd_generate','help':'Generate swift and c files'},
     }
     
     description = "\n".join( [ '  {}: {}'.format( k,v['help'] ) for (k,v) in commands.items() ] )

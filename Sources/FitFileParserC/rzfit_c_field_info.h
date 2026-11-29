@@ -1,14 +1,15 @@
 //
-//  Header.h
-//  
+//  rzfit_c_field_info.h
+//
+//  Field info (scale, offset, type, unit, flags) for each message field, from the
+//  generated rzfit_c_field_info.c. Used by the generic interpreter.
 //
 //  Created by Brice Rosenzweig on 19/12/2020.
 //
 
 #pragma once
-@import Foundation;
-#import "fit.h"
-#import "FitInterpretMesg.h"
+#include "fit.h"
+#include "fit_interpret.h"
 
 typedef FIT_UINT8 FIT_TYPE;
 typedef FIT_UINT8 FIT_UNIT;
@@ -31,9 +32,4 @@ typedef struct {
     FIT_UINT8Z   fit_flag; //
 } FIT_FIELD_INFO;
 
-extern NSString * rzfit_objc_unit_to_name( FIT_UNIT fit_unit );
-
-extern FIT_FIELD_INFO rzfit_objc_field_info( FIT_UINT16 global_mesg_num, FIT_UINT16 field, FIT_INTERP_FIELD * interp );
-extern NSString * rzfit_objc_field_num_to_string( FIT_UINT16 global_mesg_num, FIT_UINT16 field, FIT_INTERP_FIELD * interp );
-extern NSString * rzfit_objc_string_from_mesg_num( FIT_UINT16 mesg_num);
-
+extern FIT_FIELD_INFO rzfit_c_field_info( FIT_UINT16 global_mesg_num, FIT_UINT16 field, FIT_INTERP_FIELD * _Nullable interp );

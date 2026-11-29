@@ -21,7 +21,7 @@
 #define FIT_CONVERT_H
 
 #include "fit.h"
-#include "rzfit_objc_reference_mesg.h"
+#include "rzfit_c_reference_mesg.h"
 
 #define FIT_MESG_SIZE       254
 #define FIT_MESG_DEF_SIZE   278
