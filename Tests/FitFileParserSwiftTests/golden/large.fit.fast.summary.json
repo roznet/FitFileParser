@@ -1,0 +1,23 @@
+{
+"sha256":"93ad915fd06776e08da56b36a964e0ad0478cebe4251ccd9ea1506be804378b4",
+"bytes":44461494,
+"lines":42959,
+"messages":{
+"activity":{"count":1,"fields":{"event":1,"event_type":1,"local_timestamp":1,"num_sessions":1,"timestamp":1,"total_timer_time":1,"type":1}},
+"battery":{"count":144,"fields":{"capacity":144,"timestamp":144}},
+"developer_data_id":{"count":2,"fields":{"application_id":2,"application_version":2,"developer_data_index":2}},
+"device_info":{"count":26,"fields":{"ant_network":9,"antplus_device_type":9,"battery_voltage":6,"cum_operating_time":9,"device_index":26,"garmin_product":15,"hardware_version":9,"local_device_type":14,"manufacturer":24,"serial_number":12,"software_version":22,"source_type":26,"timestamp":26}},
+"device_settings":{"count":1,"fields":{"active_time_zone":1,"activity_tracker_enabled":1,"autosync_min_steps":1,"autosync_min_time":1,"backlight_mode":1,"date_mode":1,"mounting_side":1,"move_alert_enabled":1,"time_offset":1,"time_zone_offset":1,"utc_offset":1}},
+"event":{"count":7,"fields":{"data":3,"event":7,"event_group":5,"event_type":7,"timer_trigger":4,"timestamp":7}},
+"field_description":{"count":9,"fields":{"developer_data_index":9,"field_definition_number":9,"field_name":9,"fit_base_type_id":9,"native_field_num":4,"native_mesg_num":9,"units":9}},
+"file_creator":{"count":1,"fields":{"software_version":1}},
+"file_id":{"count":1,"fields":{"garmin_product":1,"manufacturer":1,"serial_number":1,"time_created":1,"type":1}},
+"lap":{"count":53,"fields":{"avg_fractional_cadence":53,"avg_heart_rate":53,"avg_running_cadence":53,"avg_temperature":53,"developer_Lap Power":53,"end_position":53,"enhanced_avg_speed":53,"enhanced_max_speed":53,"event":53,"event_type":53,"lap_trigger":53,"max_fractional_cadence":53,"max_heart_rate":53,"max_running_cadence":53,"max_temperature":53,"message_index":53,"message_index_value":53,"min_temperature":53,"nec":53,"sport":53,"start_position":53,"start_time":53,"sub_sport":53,"swc":53,"timestamp":53,"total_ascent":53,"total_calories":53,"total_descent":53,"total_distance":53,"total_elapsed_time":53,"total_strides":53,"total_timer_time":53}},
+"record":{"count":42709,"fields":{"cadence":42709,"developer_Air Power":42709,"developer_Form Power":42709,"developer_Leg Spring Stiffness":42709,"developer_Pace":42709,"developer_cadence":42709,"developer_power":42709,"developer_stance_time":42709,"developer_vertical_oscillation":42709,"distance":42709,"enhanced_altitude":42709,"enhanced_speed":42709,"fractional_cadence":42709,"heart_rate":42709,"position":42709,"temperature":42709,"timestamp":42709}},
+"session":{"count":1,"fields":{"avg_fractional_cadence":1,"avg_heart_rate":1,"avg_running_cadence":1,"avg_temperature":1,"end_position":1,"enhanced_avg_speed":1,"enhanced_max_speed":1,"event":1,"event_type":1,"first_lap_index":1,"max_fractional_cadence":1,"max_heart_rate":1,"max_running_cadence":1,"max_temperature":1,"message_index":1,"message_index_value":1,"min_temperature":1,"nec":1,"num_laps":1,"num_segment_laps":1,"sport":1,"sport_profile_name":1,"start_position":1,"start_time":1,"sub_sport":1,"swc":1,"timestamp":1,"total_anaerobic_training_effect":1,"total_ascent":1,"total_calories":1,"total_descent":1,"total_distance":1,"total_elapsed_time":1,"total_strides":1,"total_timer_time":1,"total_training_effect":1,"trigger":1}},
+"sport":{"count":1,"fields":{"name":1,"sport":1,"sub_sport":1}},
+"training_settings":{"count":1,"fields":{"target_distance":1,"target_speed":1}},
+"user_profile":{"count":1,"fields":{"activity_class":1,"dist_setting":1,"elev_setting":1,"gender":1,"height":1,"height_setting":1,"hr_setting":1,"language":1,"position_setting":1,"resting_heart_rate":1,"speed_setting":1,"temperature_setting":1,"weight":1,"weight_setting":1}},
+"zones_target":{"count":1,"fields":{"functional_threshold_power":1,"hr_calc_type":1,"max_heart_rate":1,"pwr_calc_type":1,"threshold_heart_rate":1}}
+}
+}
