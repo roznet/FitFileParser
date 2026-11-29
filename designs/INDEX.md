@@ -16,13 +16,13 @@ Message and field value types returned by parsing. Provides type-safe access to 
 Key exports: `FitMessage`, `FitFieldValue`, `FitValue`, `FitDoubleUnit`
 → Full doc: fit-message.md
 
-### Objective-C Bridge
-C/Objective-C layer that interfaces with the Garmin FIT SDK binary format. Handles raw byte parsing, CRC validation, developer fields, and generic message interpretation.
-Key exports: `FitInterpretMesg`, `FitDevDataParser`, `fit_convert`
-→ Full doc: objc-bridge.md
+### C Layer
+Plain C layer (no Foundation, builds on Linux) on the Garmin FIT SDK binary format. Handles raw byte parsing, CRC validation, and generic message interpretation.
+Key exports: `fit_convert`, `fit_interpret` (`FIT_INTERP_STATE`), `rzfit_c_field_info`; Swift side `FitInterpretMesg`, `FitDevDataParser`
+→ Full doc: c-layer.md
 
 ### Code Generation
-Python tooling that generates Swift and Objective-C mapping code from the Garmin FIT SDK Profile.xlsx. Keeps the library in sync with new SDK releases.
+Python tooling that generates Swift and C mapping code from the Garmin FIT SDK Profile.xlsx. Keeps the library in sync with new SDK releases.
 Key exports: `fitsdkparser.py`, `fitsdkupdate.py`
 → Full doc: code-generation.md
 

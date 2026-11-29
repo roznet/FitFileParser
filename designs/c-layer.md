@@ -1,10 +1,10 @@
-# Objective-C Bridge
+# C Layer
 
-> C/Objective-C layer interfacing with the Garmin FIT SDK binary format.
+> Plain C layer (`FitFileParserC`) on top of the Garmin FIT SDK: binary decoding, generic field interpretation, generated profile tables. Builds on Apple platforms and Linux.
 
 ## Intent
 
-This layer exists because the Garmin FIT SDK is C-based. Rather than rewriting the entire SDK in Swift, this bridge wraps the C parsing and provides Objective-C interfaces that Swift can call directly. The split keeps the low-level binary concerns separate from the Swift API.
+The Garmin FIT SDK is C. Rather than rewriting the decoder in Swift, the package keeps it in C and calls it from Swift. Until the Linux port (branch `linux-port`, see [Linux Port](./linux-port.md)) this layer was Objective-C (`FitFileParserObjc`). It is now plain C, so it needs no Foundation and builds anywhere Swift does. The parts that only built dictionaries and strings moved to Swift.
 
 ## Architecture
 
@@ -12,53 +12,69 @@ This layer exists because the Garmin FIT SDK is C-based. Rather than rewriting t
 Binary FIT bytes
     |
     v
-fit_convert (C) -- state machine: header -> definitions -> data records -> CRC
+fit_convert.c (C) -- state machine: header -> definitions -> data records -> CRC
+    |                 fills FIT_CONVERT_STATE: message buffer + developer data buffer
+    |
+    +--> .fast:    rzfit_swift_build_mesg (generated Swift) reads the message buffer as the
+    |              generated C struct (rzfit_c_reference_mesg.h)
+    |
+    +--> .generic: fit_interpret.c (C) -- every field into doubles / strings / dates, using
+    |              rzfit_c_field_info.c (generated C: scale, offset, type, unit, flags)
+    |              FitInterpretMesg.swift owns the C state, builds the FitMessage
+    |
+    +--> FitDevDataParser.swift -- developer field definitions, units and values
     |
     v
-rzfit_objc_map (auto-generated Obj-C) -- fast-path: direct field extraction per message type
-    |
-    v
-FitInterpretMesg (Obj-C) -- generic-path: dynamic field interpretation
-    |
-FitDevDataParser (Obj-C) -- developer field definitions and units
-    |
-    v
-Swift FitFile.parseData() -- consumes Obj-C output
+Swift FitFile.init(data:parsingType:)
 ```
 
-**Key files:**
-- `Sources/FitFileParserObjc/fit_convert.h/.m` -- binary format state machine
-- `Sources/FitFileParserObjc/FitInterpretMesg.h/.m` (~289 lines) -- generic interpreter
-- `Sources/FitFileParserObjc/FitDevDataParser.h/.m` (~268 lines) -- developer fields
-- `Sources/FitFileParserObjc/rzfit_objc_map.h/.m` -- auto-generated fast-path parsing
+**Key files** (`Sources/FitFileParserC` unless noted):
+- `fit_convert.c/.h`, `fit.c/.h`, `fit_crc.c/.h`, `include/fit_config.h`: Garmin SDK, with local patches
+- `fit_interpret.c/.h`: generic interpreter (`FIT_INTERP_STATE`, `fit_interp_message`)
+- `rzfit_c_field_info.c` (generated), `rzfit_c_field_info.h` (hand-written): field info tables
+- `rzfit_c_reference_mesg.c/.h` (generated): message structs and reference definitions for `.fast`
+- `Sources/FitFileParser/FitInterpretMesg.swift`: Swift owner of the interpreter state, `build_fit_message()`
+- `Sources/FitFileParser/FitDevDataParser.swift`: developer fields (public class, since `FitFile.devDataParser` exposes it)
 
 ## Key Choices
 
-- **C state machine (`fit_convert`):** Directly from the Garmin SDK with minimal modifications. Processes bytes one at a time, tracks message definitions, validates CRC. Returns `FIT_CONVERT_MESSAGE_AVAILABLE` when a complete message is ready.
-- **`FIT_INTERP_FIELD` structure:** Generic interpreter stores parsed values in typed arrays (`valuesDouble`, `valuesString`, `valuesDate`) matching the Swift FitMessage storage model.
-- **Developer data parser uses malloc:** `FitDevDataParser` manually manages memory with `malloc`/`free` for field description buffers because the number of developer fields varies per file and needs to grow dynamically.
-- **Two Obj-C targets in SPM:** `FitFileParserObjc` is a separate target so Swift Package Manager can compile C/Obj-C and Swift independently. The Swift target depends on it.
+- **C state machine (`fit_convert`):** directly from the Garmin SDK. It processes bytes one at a time, tracks message definitions and validates the CRC. It returns `FIT_CONVERT_MESSAGE_AVAILABLE` when a complete message is ready.
+- **Interpreter in C, dictionaries in Swift.** `fit_interpret.c` runs for every field of every message in `.generic`, so it stays C. Its dynamic strings (strings from the file, numeric arrays joined as `"a|b|c"`) go in one growable byte buffer with an offset and length per string, and Swift decodes them. `FitDevDataParser` is bookkeeping, so it is Swift. Dropping the Objective-C made parsing faster, up to twice as fast on large files (no `NSString` or `NSDictionary` per message).
+- **`FIT_INTERP_FIELD` structure:** parsed values in typed arrays (double, string, date values and their field numbers), matching the Swift `FitMessage` storage.
+- **One C target in SPM:** `FitFileParserC` is a separate target, so SwiftPM compiles C and Swift independently. Headers Swift needs are symlinked in `include/`.
+- **Portable formatting:** array elements are printed by `fit_interp_format_double` (the fewest of 15/16/17 significant digits that read back exactly), so the output is identical on macOS and Linux.
 
 ## Patterns
 
-- Garmin SDK files (`fit.h`, `fit_crc.h`, `fit_convert.h`) are kept close to upstream (C SDK now at github.com/garmin/fit-c-sdk, `example-sdk/`), but `fit_convert` and `fit.m` carry local patches.
-- Auto-generated files (`rzfit_objc_map`, `rzfit_objc_reference_mesg`) have header comments marking them as generated -- never hand-edit.
+- Garmin SDK files (`fit.h`, `fit_crc.h`, `fit_convert.h`) are kept close to upstream (C SDK now at github.com/garmin/fit-c-sdk, `example-sdk/`), but `fit_convert` and `fit.c` carry local patches.
+- Generated files (`rzfit_c_field_info.c`, `rzfit_c_reference_mesg.c/.h`) carry a header comment marking them as generated. Never hand-edit them.
 - `fit_config.h` controls SDK compilation options (e.g., enabling developer data support).
-- The `include/` subdirectory contains a copy of `fit_config.h` for module map exposure.
+- No Foundation, `@import` or Objective-C in this target. The generated Swift files import Foundation themselves.
 
 ## Gotchas
 
-- The `fit_convert` state machine is **stateful and single-use**. The `FIT_CONVERT_STATE` struct accumulates definitions as the file is parsed. Cannot seek or restart.
-- Developer field units come from the FIT file itself (in `field_description` messages), not from Profile.xlsx. They're parsed by `FitDevDataParser` and stored separately.
-- `FIT_MESG_NUM` and other C enums are imported as Swift types but originate in `fit.h`. Their numeric values match the FIT specification.
+- The `fit_convert` state machine is **stateful and single-use**. The `FIT_CONVERT_STATE` struct accumulates definitions as the file is parsed. It cannot seek or restart.
+- Developer field units come from the FIT file itself (in `field_description` messages), not from Profile.xlsx.
+- `FIT_MESG_NUM` and other C types and macros are imported into Swift, but they originate in `fit.h` and `rzfit_c_reference_mesg.h`. `FitMessageType` is a typealias of `FIT_MESG_NUM`.
 - CRC validation happens during parsing. Invalid CRC causes parsing to fail silently (no error thrown, just incomplete data).
-- **Bounds come from the file, not the profile.** A definition can declare up to 255 fields of up to 255 bytes. `fit_convert` keeps a `FIT_MAX_FIELD_COUNT` (255) field table per local message, skips fields once it is full, and in generic (`raw_mesg`) mode skips any field whose data would go past the `FIT_MESG_SIZE` (254) message buffer. `FIT_INTERP_MAX_FIELD` must stay larger than `FIT_MAX_FIELD_COUNT` because `FitInterpretMesg` writes at `*_count` before checking it. `testOversizedDefinitionsDoNotOverflow` covers this; run it with `swift test --sanitize=address` after touching `fit_convert.m`.
-- Generated `rzfit_objc_reference_mesg.m` has `_Static_assert`s that every message struct fits in `FIT_MESG_SIZE` (session is 248 bytes at 21.222). A profile update that breaks this fails the build; raise `FIT_MESG_SIZE` then.
-- From Swift, read `FitInterpretMesg` results through `fieldsPointer()`, not the `fields` property: the property copies the ~7KB struct on every access.
-- `fit_convert.m` carries local patches (`raw_mesg` generic mode, dev data buffer) on top of Garmin's file, so SDK updates must be merged by hand, not copied.
+- **Bounds come from the file, not the profile.**
+  - A definition can declare up to 255 fields of up to 255 bytes.
+  - `fit_convert` keeps a `FIT_MAX_FIELD_COUNT` (255) field table per local message and skips fields once it is full.
+  - In generic (`raw_mesg`) mode it skips any field whose data would go past the `FIT_MESG_SIZE` (254) message buffer.
+  - `FIT_INTERP_MAX_FIELD` must stay larger than `FIT_MAX_FIELD_COUNT`, because the interpreter writes at `*_count` before checking it.
+  - `testOversizedDefinitionsDoNotOverflow` covers this; run it with `swift test --sanitize=address` after touching `fit_convert.c` or `fit_interpret.c`.
+- Generated `rzfit_c_reference_mesg.c` has `_Static_assert`s that every message struct fits in `FIT_MESG_SIZE` (session is 248 bytes at 21.222). A profile update that breaks this fails the build; raise `FIT_MESG_SIZE` then.
+- From Swift, read interpreter results through `FitInterpretMesg.fieldsPointer()`. Copying `FIT_INTERP_FIELD` (~7 KB) per message is slow.
+- `fit_convert.c` carries local patches (`raw_mesg` generic mode, dev data buffer) on top of Garmin's file, so SDK updates must be merged by hand, not copied.
+- **Kept on purpose from the Objective-C version** (golden tests pin them; fix deliberately, with a golden diff):
+  - `fit_convert` only resets the developer data buffer for messages that carry developer data. So a message without any gets the developer values of the last one that had some (`developer_*` fields on laps and events).
+  - Developer units are only picked up once some message has carried developer data.
+  - Developer values convert as `NSNumber` did: uint32 wraps through Int32, and float invalids are never filtered (the invalid float is a NaN).
+  - Arrays of enums or dates keep only their last valid element. Invalid elements inside numeric arrays are skipped, which shifts positions.
 
 ## References
 
-- [FitFile](./fit-file.md) -- Swift layer that calls into this bridge
-- [Code Generation](./code-generation.md) -- generates `rzfit_objc_map` and related files
+- [FitFile](./fit-file.md): Swift layer that calls into this layer
+- [Code Generation](./code-generation.md): generates `rzfit_c_*` and the Swift maps
+- [Linux Port](./linux-port.md): why this layer is C, golden tests, benchmarks
 - Garmin FIT SDK documentation for binary format details

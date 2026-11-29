@@ -55,7 +55,7 @@ let decoded = try JSONDecoder().decode([FitMessage].self, from: data)
 ## Key Choices
 
 - **Separate storage by type:** `values`, `strings`, `dates` are separate dictionaries rather than a single `Any` dictionary. This avoids boxing/unboxing overhead and enables Codable conformance.
-- **Coordinate merging:** `_lat` and `_long` suffixed fields are automatically combined into a single `CLLocationCoordinate2D` under the base field name (e.g., `position_lat` + `position_long` -> `position`).
+- **Coordinate merging:** `_lat` and `_long` suffixed fields are automatically combined into a single `CLLocationCoordinate2D` under the base field name (e.g., `position_lat` + `position_long` -> `position`). `CLLocationCoordinate2D` comes from CoreLocation on Apple platforms; elsewhere (Linux) `FitFieldValue.swift` defines a struct with the same name and `latitude`/`longitude`, under `#if canImport(CoreLocation)`.
 - **Interpretation caching:** `interpretedFields()` results are cached in `cacheInterpretation` to avoid repeated lookups. Call `purgeCache()` to free.
 - **FitFieldValue vs FitValue:** `FitFieldValue` is the public type with a `developer` flag and convenience properties. `FitValue` is a simpler internal enum. Prefer `FitFieldValue` in consumer code.
 - **Codable:** FitMessage conforms to Codable, encoding all raw dictionaries. Interpreted fields are not encoded (they're derived).

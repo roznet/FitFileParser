@@ -2,7 +2,39 @@
 
 > Plan to build and run FitFileParser on Linux, keeping the iOS/macOS Swift API, and to ship a static `fitjson` binary for the ConnectStats server.
 
-Status: Phase 1 done (golden tests, benchmark baseline, this plan), on branch `linux-port`, rebased on main `27419d0` (FIT profile 21.222.0 and the buffer overflow fixes). The `.generic` array fix is done (`681aa12`). Phases 2 (port) and 3 (`fitjson activity`) not started.
+Status: Phases 1 and 2 done on branch `linux-port` (not pushed), rebased on main `27419d0`. No Objective-C is left; the package builds and passes all tests on macOS and Linux, with byte-identical golden outputs, and a static musl `fitjson` runs in `php:8-cli`. Phase 3 (`fitjson activity`) not started. Not yet done: CI has not run (branch not pushed), no droplet benchmark.
+
+## Phase 2 results
+
+| Commit | What | Goldens |
+|---|---|---|
+| `b0b4a8b` | Target `FitFileParserObjc` renamed `FitFileParserC` | identical |
+| `06d79f7` | `FitDevDataParser` in Swift | identical |
+| `f924aa4` | Generator emits plain C (`rzfit_c_field_info.c`, `rzfit_c_reference_mesg.c/.h`), NSString tables dropped (13.5k → 3k lines) | identical |
+| `237a9a4` | Interpreter in C (`fit_interpret.c`), SDK core `.m` → `.c`; no Objective-C left | identical |
+| `814d5f2` | CoreLocation shim, `LinuxMain` dropped, `scripts/linux-test.sh` | identical, macOS and Linux arm64 |
+| `6f192ff` | CI: macOS, Linux, static musl build, static binary checked in `php:8-cli` | not run yet |
+| `4951cb9` | *On purpose:* scale/offset as `double` (finding 1 and 8) | `.generic` changes only |
+
+Checks run:
+- **macOS** (Swift 6.4.2): 13 tests pass, golden outputs identical at every port step, for the 6 public and 5 private samples, both modes.
+- **Linux arm64** (Docker `swift:6.4`, 6.4.3, `scripts/linux-test.sh`): the same 13 tests pass, with the private samples mounted. The golden outputs are byte-identical to the macOS references, before and after the scale fix.
+- **Static x86_64 musl** (`swift build -c release --product fitjson --swift-sdk x86_64-swift-linux-musl -Xswiftc -gnone -Xlinker -s`, 57 MB, statically linked): run in `php:8-cli` (linux/amd64, emulated, no Swift runtime). Every public sample and mode matched the macOS output: 20 against the committed references, and the 4 files the scale fix changes against the macOS output with that fix.
+- **Not run:** the full test suite on x86_64 glibc (the emulated image download was too slow; CI covers it), a droplet benchmark, and the arm64 static binary in `php:8-cli`.
+
+Speed, back to back against `681aa12`, M5 Max, N=50, medians (two rounds agreed):
+
+| file | `.fast` before → after | `.generic` before → after |
+|---|---:|---:|
+| sample.fit | 10.2 → 7.4 ms | 21.7 → 12.7 ms |
+| large.fit | 178 → 88 ms | 211 → 111 ms |
+
+No `NSDictionary` bridge per message (developer data) and no `NSString` per field (interpreter).
+
+Found during the port, kept as is (pinned by the goldens, see [C Layer](./c-layer.md) gotchas):
+- `fit_convert` only resets the developer data buffer for messages that carry developer data. So messages without any get the developer values of the last message that had some. This is why `developer_*` fields appear on laps and events.
+- Developer units are only picked up once some message has carried developer data.
+- Invalid float values are never filtered: `FIT_FLOAT32_INVALID` is a NaN, so `!=` is always true.
 
 Why: the ConnectStats server (PHP, Docker on Linux) needs the whole FIT file as JSON, to replace its archived PHP parser at import and to feed an MCP server. See connectstats_server `designs/health-mcp.md`: "Parser choice" and "FIT detail: the fitjson contract".
 
@@ -91,7 +123,8 @@ fit-benchmarks' own `fitparser` agrees on the same machine (single run, warm: 11
    - 5134 is `fenix9`, messages 13/104 are `training_settings`/`battery`, `exercise_category_37` is `banded_exercises`.
    - `lap_field_num_27..30` became the `nec`/`swc` corner positions, and the unnamed session and lap fields of the ski tour have names.
    - Still unnamed: `local_device_type_8`, and a few fields on older devices.
-8. **Fractional scales have the same problem as finding 1.** `left_power_phase` and the other power phase or position fields have a profile scale of 0.7111111 (degrees). It truncates to 0 in `FIT_SINT16`, so they stay raw (fitdecode: 7.03°, we output 5). Widening `scale` to `double` fixes both.
+8. **Fractional scales were dropped.** `left_power_phase` and the other power phase or position fields have a profile scale of 0.7111111 (degrees). The generator only emitted integer scales, so they stayed raw (fitdecode: 7.03°, we output 5).
+   - **Findings 1 and 8 are fixed in `4951cb9`.** `scale`/`offset` are doubles, emitted with the `.fast` rule. That also fixed `precise_target_speed`, whose scale of 1000000 had become 16960: it read 395.4 m/s instead of 6.706.
 
 The port reproduces all of these exactly. Fixes come after, as separate commits that change the goldens on purpose.
 
@@ -209,6 +242,8 @@ Apple platforms are unchanged. On Linux the source API is the same. The tests im
 3. Coordinate shim, test cleanup, Linux job in CI. Goldens identical on Linux; bench on Linux and on the droplet.
 4. Static build job. The static binary's dump is identical to the goldens.
 5. *Changes the goldens on purpose:* scale and offset as `double` in the generator (`training_load_peak`, power phase).
+
+All done; see Phase 2 results above for the commits.
 
 Already done before the port: the FIT profile update (main `25d4bfb`) and the `.generic` array fix (`681aa12`).
 
