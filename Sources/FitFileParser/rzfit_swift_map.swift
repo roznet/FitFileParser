@@ -1,6 +1,6 @@
 // This file is auto generated, Do not edit
 
-import FitFileParserObjc
+import FitFileParserC
 
 extension FitFile {
   public static let sdkVersion = "21.222.0"

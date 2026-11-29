@@ -1,7 +1,7 @@
 import XCTest
 import CoreLocation
 @testable import FitFileParser
-@testable import FitFileParserObjc
+@testable import FitFileParserC
 
 final class FitFileParserSwiftTests: XCTestCase {
     

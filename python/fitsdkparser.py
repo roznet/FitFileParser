@@ -1787,7 +1787,7 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
-            'import FitFileParserObjc'
+            'import FitFileParserC'
         ]
 
         rv.extend( self.context.swift_func_reverse_value() )
@@ -1810,7 +1810,7 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
-            'import FitFileParserObjc'
+            'import FitFileParserC'
         ]
 
         # version file lives next to the profile, so it works when not run from the python directory
@@ -2010,7 +2010,7 @@ if __name__ == "__main__":
     parser.add_argument( 'command', metavar='Command', help = 'command to execute:\n' + description )
     parser.add_argument( 'profile', default = 'Profile.xlsx' )
     parser.add_argument( '-a', '--annotate',   action='store_true', default=False, help = 'Annotate source code with generating code location info' )
-    parser.add_argument( '-o', '--objcdir',   default = '../Sources/FitFileParserObjc' )
+    parser.add_argument( '-o', '--objcdir',   default = '../Sources/FitFileParserC' )
     parser.add_argument( '-s', '--swiftdir',  default = '../Sources/FitFileParser' )
     parser.add_argument( '-m', '--message',  default = None , help = 'messages separated by + as string or message number')
     parser.add_argument( '-t', '--type',  default = None, help = 'types separated by + as string or type number' )

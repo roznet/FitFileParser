@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import FitFileParserObjc
+import FitFileParserC
 
 public typealias FitMessageType = FIT_MESG_NUM
 public typealias FitFieldKey = String

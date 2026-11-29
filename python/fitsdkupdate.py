@@ -198,7 +198,7 @@ if __name__ == "__main__":
     parser.add_argument( 'sdkpath', help='path to fit-sdk-tools clone or unzipped FitSDKRelease' )
     parser.add_argument( '-v', '--verbose', action='store_true' )
     parser.add_argument( '-d', '--diff', action='store_true', help='start ksdiff to look at diff' )
-    parser.add_argument( '-o', '--output', default='../Sources/FitFileParserObjc' )
+    parser.add_argument( '-o', '--output', default='../Sources/FitFileParserC' )
     args = parser.parse_args()
 
     check_diffs( args )
