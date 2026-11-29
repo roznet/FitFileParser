@@ -66,11 +66,18 @@ Swift FitFile.init(data:parsingType:)
 - Generated `rzfit_c_reference_mesg.c` has `_Static_assert`s that every message struct fits in `FIT_MESG_SIZE` (session is 248 bytes at 21.222). A profile update that breaks this fails the build; raise `FIT_MESG_SIZE` then.
 - From Swift, read interpreter results through `FitInterpretMesg.fieldsPointer()`. Copying `FIT_INTERP_FIELD` (~7 KB) per message is slow.
 - `fit_convert.c` carries local patches (`raw_mesg` generic mode, dev data buffer) on top of Garmin's file, so SDK updates must be merged by hand, not copied.
-- **Kept on purpose from the Objective-C version** (golden tests pin them; fix deliberately, with a golden diff):
-  - `fit_convert` only resets the developer data buffer for messages that carry developer data. So a message without any gets the developer values of the last one that had some (`developer_*` fields on laps and events).
-  - Developer units are only picked up once some message has carried developer data.
-  - Developer values convert as `NSNumber` did: uint32 wraps through Int32, and float invalids are never filtered (the invalid float is a NaN).
-  - Arrays of enums or dates keep only their last valid element. Invalid elements inside numeric arrays are skipped, which shifts positions.
+- **Developer fields are decoded by definition** (`a8bd834`):
+  - `fit_convert` keeps each local message's developer field definitions (`dev_field_defs`, local patch), and `FitDevDataParser` matches them to `field_description`s by (developer data index, field number), as the Garmin SDKs do.
+  - In `.generic`, `field_description` is rebuilt with `fit_interp_to_reference`, because raw mode keeps fields in file order.
+  - `devfields_synthetic.fit` (`scripts/make-devfields-sample.py`) pins this.
+- **Invalid floats are compared as bits** (all bits set). The value is a NaN, so `!=` never filtered it.
+- **`.generic` still differs from the Garmin SDK.** `scripts/garmin-crosscheck.py` compares the two, field by field. Open differences are listed in [Linux Port](./linux-port.md) ("Review against the Garmin SDK"):
+  - messages larger than `FIT_MESG_SIZE` lose their trailing fields
+  - masked types (`message_index`, `left_right_balance`) lose their value
+  - z-type invalids are not dropped
+  - `byte` is read as signed
+  - enum arrays keep one element
+  - sub-field scales are not applied
 
 ## References
 

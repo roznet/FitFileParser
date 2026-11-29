@@ -104,6 +104,36 @@ fit-benchmarks' own `fitparser` agrees on the same machine (single run, warm: 11
 
 "Noticeable regression" for Phase 2: given the noise above, measure before and after back to back (same session, N=50, alternating builds), and look into anything above 5% that repeats. Compare minimums as well as medians. Linux numbers come from the same `fitjson bench` in the `swift` Docker image and on the droplet.
 
+## Review against the Garmin SDK (after Phase 2)
+
+Checked on 2026-11-29 with the Garmin FIT Python SDK 21.221 (`garmin-fit-sdk`, in fit-benchmarks' venv) and fitdecode. `scripts/garmin-crosscheck.py` compares `fitjson dump` (`.generic`) with Garmin, field by field, for any file, with the conventions normalised (times, merged positions, arrays as strings, unknown enum names, sub-fields).
+
+**Fixed after the review**, each with a golden diff, values checked against Garmin:
+
+| Commit | Issue | Golden change |
+|---|---|---|
+| `432385d` | Invalid floats returned as NaN (the check compared with a NaN) | `avg_flow`, `total_grit` no longer reported |
+| `a8bd834` | Developer fields assigned by position, not by each message's definition: wrong values when a message lists another order or a subset (strings shifted the rest, two apps swapped). In `.generic`, `field_description` was read as the struct although raw mode is in file order, so developer fields were lost for most layouts | units on every developer value; values unchanged on the samples |
+| `a8bd834` | Developer units only picked up once some message had developer data (`running.fit`: none) | same commit |
+| `a8bd834` | uint32 developer values above 2^31 negative, uint64 read as signed; `dev_data_sizes` a `FIT_UINT8` (stream lost if a message's developer data exceeds 255 bytes) | — |
+
+On the samples, after these fixes, about 1.3 million values agree with Garmin.
+
+**Still different, not fixed yet** (all pre-existing, in `.generic`; counts over the 13 samples):
+
+| Issue | Example | Impact |
+|---|---|---|
+| Messages larger than `FIT_MESG_SIZE` (254 bytes) lose the fields past it | session of `sample.fit` (275 bytes), `large.fit` (278): no `total_anaerobic_training_effect`, `min_temperature` | silent data loss on recent watches; health-mcp uses those fields |
+| Masked types give the flag, not the value | every lap/set/split `message_index` reads `message_index_0`; `time_in_zone.reference_index` too; `left_right_balance` reads `right` (Garmin 228) | `fitjson` needs lap/split indexes and `time_in_zone` references; `.fast` already emits `<field>_value` |
+| z-type invalid (0) not dropped | `serial_number`, `ant_device_number`, `ant_transmission_type` = 0 (241 values) | wrong 0 values |
+| `byte` base type read as signed | `application_id` has negative bytes, `developer_id` is -1s | wrong ids |
+| Enum and date arrays keep only the last element | `set.category` = `squat`, Garmin `deadlift, deadlift, squat` | strength `sets` in `fitjson` |
+| Sub-field scale not applied | `workout_step.duration_time` 600000 (ms), Garmin 600 s | |
+| Offset/unit sub-fields | `custom_target_heart_rate_high` reads `bpm`, Garmin 260 (160 bpm + 100 offset) | |
+| Invalid elements dropped from arrays (positions shift) | `power_zone_high_boundary` trailing invalids gone | positions only matter if one in the middle is invalid |
+| Empty strings reported | `""` for invalid strings (FIT invalid is an empty string) | noise |
+| Developer string fields skipped | synthetic `Label` | `FitMessage` stores developer values as doubles |
+
 ## Findings from Phase 1 (pre-existing, now pinned by the goldens)
 
 1. **`training_load_peak` scale.** `FIT_FIELD_INFO.scale` is a `FIT_SINT16`. The generator emits `.scale = 65536`, which truncates to 0, meaning `FIT_SCALE_NONE`, so `.generic` never divides. The fix is in the generator: widen `scale` and `offset` (to `FIT_UINT32`/`FIT_SINT32`, or a `double`). Any other field with a scale above 32767 has the same bug.
