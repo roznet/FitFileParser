@@ -858,10 +858,13 @@ class Field:
         fit_type = 0
         flags = FIT_FLAG_NONE
         report = False
-        if self.scale and isinstance(self.scale, int ):
+        # Same rule as the .fast Swift formula: any single scale (fractional ones like the
+        # power phase 0.7111111 too); a list of scales only applies to components.
+        # FIT_FIELD_INFO stores doubles, so large scales like 65536 fit.
+        if self.scale and ',' not in str(self.scale) and float(self.scale) != 0.0:
             scale = self.scale
             report = True
-        if self.offset:
+        if self.offset and ',' not in str(self.offset):
             offset = self.offset
             report = True
         if self.type_name and self.type_name in ctx.types:

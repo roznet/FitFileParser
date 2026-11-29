@@ -683,10 +683,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_session(FIT_UINT16 field, FIT_INTER
     case 113: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 }; // stand_count
     case 114: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_left_pco
     case 115: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_right_pco
-    case 116: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
-    case 117: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
-    case 118: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
-    case 119: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
+    case 116: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
+    case 117: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
+    case 118: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
+    case 119: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
     case 120: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // avg_power_position
     case 121: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // max_power_position
     case 122: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 14, .fit_flag = 0 }; // avg_cadence_position
@@ -894,10 +894,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_lap(FIT_UINT16 field, FIT_INTERP_FI
     case 99: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 }; // stand_count
     case 100: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_left_pco
     case 101: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_right_pco
-    case 102: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
-    case 103: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
-    case 104: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
-    case 105: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
+    case 102: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
+    case 103: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
+    case 104: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
+    case 105: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
     case 106: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // avg_power_position
     case 107: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // max_power_position
     case 108: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 14, .fit_flag = 0 }; // avg_cadence_position
@@ -1014,10 +1014,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_record(FIT_UINT16 field){
     case 62: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 9, .fit_unit = 0, .fit_flag = 0 }; // device_index
     case 67: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // left_pco
     case 68: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // right_pco
-    case 69: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // left_power_phase
-    case 70: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // left_power_phase_peak
-    case 71: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // right_power_phase
-    case 72: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // right_power_phase_peak
+    case 69: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // left_power_phase
+    case 70: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // left_power_phase_peak
+    case 71: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // right_power_phase
+    case 72: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // right_power_phase_peak
     case 73: return (FIT_FIELD_INFO){.scale = 1000, .offset = 0, .fit_type = 0, .fit_unit = 13, .fit_flag = 0 }; // enhanced_speed
     case 78: return (FIT_FIELD_INFO){.scale = 5, .offset = 500, .fit_type = 0, .fit_unit = 8, .fit_flag = 0 }; // enhanced_altitude
     case 81: return (FIT_FIELD_INFO){.scale = 2, .offset = 0, .fit_type = 0, .fit_unit = 17, .fit_flag = 0 }; // battery_soc
@@ -1417,14 +1417,14 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_aviation_attitude(FIT_UINT16 field)
     case 253: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 6, .fit_unit = 1, .fit_flag = 1 }; // timestamp
     case 0: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 2, .fit_flag = 0 }; // timestamp_ms
     case 1: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 2, .fit_flag = 0 }; // system_time
-    case 2: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // pitch
-    case 3: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // roll
+    case 2: return (FIT_FIELD_INFO){.scale = 10430.38, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // pitch
+    case 3: return (FIT_FIELD_INFO){.scale = 10430.38, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // roll
     case 4: return (FIT_FIELD_INFO){.scale = 100, .offset = 0, .fit_type = 0, .fit_unit = 61, .fit_flag = 0 }; // accel_lateral
     case 5: return (FIT_FIELD_INFO){.scale = 100, .offset = 0, .fit_type = 0, .fit_unit = 61, .fit_flag = 0 }; // accel_normal
     case 6: return (FIT_FIELD_INFO){.scale = 1024, .offset = 0, .fit_type = 0, .fit_unit = 62, .fit_flag = 0 }; // turn_rate
     case 7: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 109, .fit_unit = 0, .fit_flag = 0 }; // stage
     case 8: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 11, .fit_flag = 0 }; // attitude_stage_complete
-    case 9: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // track
+    case 9: return (FIT_FIELD_INFO){.scale = 10430.38, .offset = 0, .fit_type = 0, .fit_unit = 60, .fit_flag = 0 }; // track
     case 10: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 110, .fit_unit = 0, .fit_flag = 0 }; // validity
     default: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 };
   }
@@ -1599,10 +1599,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_split(FIT_UINT16 field, FIT_INTERP_
     case 44: return (FIT_FIELD_INFO){.scale = 1000, .offset = 0, .fit_type = 0, .fit_unit = 1, .fit_flag = 0 }; // time_standing
     case 45: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_left_pco
     case 46: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_right_pco
-    case 47: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
-    case 48: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
-    case 49: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
-    case 50: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
+    case 47: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
+    case 48: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
+    case 49: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
+    case 50: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
     case 51: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // avg_power_position
     case 52: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // max_power_position
     case 53: return (FIT_FIELD_INFO){.scale = 2, .offset = 0, .fit_type = 0, .fit_unit = 17, .fit_flag = 0 }; // avg_left_torque_effectiveness
@@ -1795,10 +1795,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_split_summary(FIT_UINT16 field, FIT
     case 29: return (FIT_FIELD_INFO){.scale = 1000, .offset = 0, .fit_type = 0, .fit_unit = 1, .fit_flag = 0 }; // time_standing
     case 30: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_left_pco
     case 31: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_right_pco
-    case 32: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
-    case 33: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
-    case 34: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
-    case 35: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
+    case 32: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
+    case 33: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
+    case 34: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
+    case 35: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
     case 36: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // avg_power_position
     case 37: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // max_power_position
     case 38: return (FIT_FIELD_INFO){.scale = 2, .offset = 0, .fit_type = 0, .fit_unit = 17, .fit_flag = 0 }; // avg_left_torque_effectiveness
@@ -2051,10 +2051,10 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_segment_lap(FIT_UINT16 field, FIT_I
     case 72: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 }; // stand_count
     case 73: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_left_pco
     case 74: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 12, .fit_flag = 0 }; // avg_right_pco
-    case 75: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
-    case 76: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
-    case 77: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
-    case 78: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
+    case 75: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase
+    case 76: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_left_power_phase_peak
+    case 77: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase
+    case 78: return (FIT_FIELD_INFO){.scale = 0.7111111, .offset = 0, .fit_type = 0, .fit_unit = 40, .fit_flag = 0 }; // avg_right_power_phase_peak
     case 79: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // avg_power_position
     case 80: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 15, .fit_flag = 0 }; // max_power_position
     case 81: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 14, .fit_flag = 0 }; // avg_cadence_position
@@ -2490,9 +2490,9 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_hsa_accelerometer_data(FIT_UINT16 f
     case 253: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 6, .fit_unit = 1, .fit_flag = 1 }; // timestamp
     case 0: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 2, .fit_flag = 0 }; // timestamp_ms
     case 1: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 2, .fit_flag = 0 }; // sampling_interval
-    case 2: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_x
-    case 3: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_y
-    case 4: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_z
+    case 2: return (FIT_FIELD_INFO){.scale = 1.024, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_x
+    case 3: return (FIT_FIELD_INFO){.scale = 1.024, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_y
+    case 4: return (FIT_FIELD_INFO){.scale = 1.024, .offset = 0, .fit_type = 0, .fit_unit = 58, .fit_flag = 0 }; // accel_z
     case 5: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 }; // timestamp_32k
     default: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 };
   }
@@ -2502,9 +2502,9 @@ static FIT_FIELD_INFO rzfit_c_field_info_for_hsa_gyroscope_data(FIT_UINT16 field
     case 253: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 6, .fit_unit = 1, .fit_flag = 1 }; // timestamp
     case 0: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 2, .fit_flag = 0 }; // timestamp_ms
     case 1: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 74, .fit_flag = 0 }; // sampling_interval
-    case 2: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_x
-    case 3: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_y
-    case 4: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_z
+    case 2: return (FIT_FIELD_INFO){.scale = 28.57143, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_x
+    case 3: return (FIT_FIELD_INFO){.scale = 28.57143, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_y
+    case 4: return (FIT_FIELD_INFO){.scale = 28.57143, .offset = 0, .fit_type = 0, .fit_unit = 56, .fit_flag = 0 }; // gyro_z
     case 5: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 74, .fit_flag = 0 }; // timestamp_32k
     default: return (FIT_FIELD_INFO){.scale = 0, .offset = 0, .fit_type = 0, .fit_unit = 0, .fit_flag = 0 };
   }

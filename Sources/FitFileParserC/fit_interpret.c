@@ -19,13 +19,16 @@
 #include "rzfit_c_field_info.h"
 
 /// Format an array element the same way on every platform.
-/// 15 significant digits when that reads back as the same double, else 17 (always exact).
-/// Integers print without a decimal point: 439531, -1.
+/// The fewest of 15, 16 or 17 significant digits that read back as the same double
+/// (17 always does). Integers print without a decimal point: 439531, -1.
 static void fit_interp_format_double(char * buf, size_t size, double value){
-    snprintf(buf, size, "%.15g", value);
-    if( strtod(buf, NULL) != value ){
-        snprintf(buf, size, "%.17g", value);
+    for( int precision = 15; precision < 17; precision++ ){
+        snprintf(buf, size, "%.*g", precision, value);
+        if( strtod(buf, NULL) == value ){
+            return;
+        }
     }
+    snprintf(buf, size, "%.17g", value);
 }
 
 FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field){

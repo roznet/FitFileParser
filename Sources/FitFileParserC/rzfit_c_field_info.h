@@ -25,8 +25,8 @@ typedef FIT_UINT8 FIT_UNIT;
 #define FIT_FLAG_PENDING   0b0100
 
 typedef struct {
-    FIT_SINT16   scale;
-    FIT_SINT16   offset;
+    double       scale;  // 0 (FIT_SCALE_NONE) or the profile scale: value = raw / scale - offset
+    double       offset; // 0 (FIT_OFFSET_NONE) or the profile offset
     FIT_TYPE     fit_type; // 0 or type
     FIT_UNIT     fit_unit; // 0 or unit
     FIT_UINT8Z   fit_flag; //
