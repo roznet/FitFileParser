@@ -1,5 +1,6 @@
 // This file is auto generated, Do not edit
 
+import Foundation
 import FitFileParserC
 public enum RzFitSwiftValue {
   case string(String)

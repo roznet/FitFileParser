@@ -1648,6 +1648,7 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
+            'import Foundation',
             'import FitFileParserC'
         ]
 
@@ -1671,6 +1672,7 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
+            'import Foundation',
             'import FitFileParserC'
         ]
 

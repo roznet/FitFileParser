@@ -1,0 +1,346 @@
+//
+//  fit_interpret.c
+//
+//  Generic interpretation of a decoded message, the .generic parsing mode.
+//  Plain C port of the Objective-C FitInterpretMesg: same logic, the NSMutableArray of
+//  dynamic strings replaced by a byte buffer, and loads through memcpy (the original
+//  dereferenced unaligned pointers).
+//
+//  Created by Brice Rosenzweig on 19/12/2020.
+//
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "fit_convert.h"
+#include "fit_interpret.h"
+#include "rzfit_c_field_info.h"
+
+/// Format an array element the same way on every platform.
+/// 15 significant digits when that reads back as the same double, else 17 (always exact).
+/// Integers print without a decimal point: 439531, -1.
+static void fit_interp_format_double(char * buf, size_t size, double value){
+    snprintf(buf, size, "%.15g", value);
+    if( strtod(buf, NULL) != value ){
+        snprintf(buf, size, "%.17g", value);
+    }
+}
+
+FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field){
+    if( interp != NULL){
+        for( FIT_UINT8 i=0;i<interp->string_count;i++){
+            if( interp->string_fields[i] == field ){
+                return interp->string_values[i];
+            }
+        }
+    }
+    return FIT_UINT32_INVALID;
+}
+
+void fit_interp_init( FIT_INTERP_STATE * interp ){
+    memset(interp, 0, sizeof(FIT_INTERP_STATE));
+}
+
+void fit_interp_free( FIT_INTERP_STATE * interp ){
+    free(interp->dynamic_bytes);
+    interp->dynamic_bytes = NULL;
+    interp->dynamic_capacity = 0;
+    interp->dynamic_used = 0;
+}
+
+/// Start a new dynamic string, returns its index.
+/// There is at most one per field, so FIT_INTERP_MAX_FIELD is never reached.
+static FIT_UINT32 fit_interp_dynamic_begin( FIT_INTERP_STATE * interp ){
+    if( interp->dynamic_count >= FIT_INTERP_MAX_FIELD ){
+        return FIT_UINT32_INVALID;
+    }
+    FIT_UINT32 index = interp->dynamic_count++;
+    interp->dynamic_offsets[index] = interp->dynamic_used;
+    interp->dynamic_lengths[index] = 0;
+    return index;
+}
+
+/// Append bytes to the last dynamic string started.
+static void fit_interp_dynamic_append( FIT_INTERP_STATE * interp, const char * bytes, size_t length ){
+    if( interp->dynamic_count == 0 || interp->dynamic_count > FIT_INTERP_MAX_FIELD ){
+        return;
+    }
+    if( (size_t)interp->dynamic_used + length > interp->dynamic_capacity ){
+        size_t capacity = interp->dynamic_capacity ? interp->dynamic_capacity : 1024;
+        while( capacity < (size_t)interp->dynamic_used + length ){
+            capacity *= 2;
+        }
+        char * grown = realloc(interp->dynamic_bytes, capacity);
+        if( grown == NULL ){
+            return;
+        }
+        interp->dynamic_bytes = grown;
+        interp->dynamic_capacity = (FIT_UINT32)capacity;
+    }
+    memcpy(interp->dynamic_bytes + interp->dynamic_used, bytes, length);
+    interp->dynamic_used += (FIT_UINT32)length;
+    interp->dynamic_lengths[interp->dynamic_count - 1] += (FIT_UINT32)length;
+}
+
+FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE * state ){
+    FIT_INTERP_FIELD * fields = &interp->fields;
+
+    fields->date_count = 0;
+    fields->double_count = 0;
+    fields->string_count = 0;
+    interp->dynamic_count = 0;
+    interp->dynamic_used = 0;
+
+    const FIT_UINT8 *mesg_buf = state->u.mesg;
+    FIT_UINT8 field;
+    const FIT_MESG_CONVERT * convert = &state->convert_table[state->mesg_index];
+    FIT_UINT16 global_mesg_num = convert->global_mesg_num;
+    FIT_UINT8 num_fields = convert->num_fields;
+    fields->global_mesg_num = global_mesg_num;
+
+    for (field = 0; field < num_fields; field++)
+    {
+        FIT_UINT8 base_type_num = convert->fields[field].base_type & FIT_BASE_TYPE_NUM_MASK;
+        FIT_UINT8 base_type_size;
+        FIT_UINT8 field_size;
+        FIT_UINT8 field_num = convert->fields[field].num;
+
+        if (base_type_num >= FIT_BASE_TYPES)
+            continue;
+
+        base_type_size = fit_base_type_sizes[base_type_num];
+        FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, fields );
+        bool added_double = false;
+        bool added_string = false;
+        bool added_date   = false;
+
+        if( base_type_num==7){ // String
+            const char * start = (const char*)mesg_buf;
+            size_t use_size = 0;
+            bool no_zero = true;
+            for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size){
+                if( *mesg_buf == 0 ){
+                    no_zero = false;
+                }
+                if( no_zero ){
+                    use_size += base_type_size;
+                }
+                mesg_buf += base_type_size;
+            }
+
+            // decoded in swift: invalid UTF-8 gives "", as NSString did
+            fields->string_values[ fields->string_count ] = fit_interp_dynamic_begin(interp);
+            fields->string_types[ fields->string_count ] = FIT_TYPE_DYNAMIC_STRING;
+            fit_interp_dynamic_append(interp, start, use_size);
+            added_string = true;
+        }else{
+            // More than one element: numeric values are joined as "a|b|c" in a dynamic string,
+            // each with scale and offset applied. Invalid elements are skipped.
+            bool is_array = convert->fields[field].size > base_type_size;
+            bool in_array_string = false;
+
+            for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size)
+            {
+                if( is_array ){
+                    // added_double only says whether this element decoded to a double
+                    added_double = false;
+                }
+                switch( base_type_num ){
+                    case 1:
+                    case 13://Byte
+                    {
+                        FIT_SINT8 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_SINT8_INVALID){
+                            fields->double_values[fields->double_count] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 0: // FIT_ENUM is FIT_UINT8
+                    case 2: // FIT_UINT8
+                    case 10: // FIT_UINT8Z (flag but same size)
+                    {
+                        FIT_UINT8 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_UINT8_INVALID ){
+                            if( field_info.fit_type != FIT_TYPE_NONE){
+                                fields->string_values[ fields->string_count ] = val;
+                                fields->string_types[ fields->string_count ] = field_info.fit_type;
+                                added_string = true;
+                            }else{
+                                fields->double_values[ fields->double_count ] = (double)val;
+                                added_double = true;
+                            }
+                        }
+                        break;
+                    }
+                    case 3:
+                    {
+                        FIT_SINT16 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_SINT16_INVALID ){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 4:
+                    case 11: // FIT_UINT16Z (flag but same size)
+                    {
+                        FIT_UINT16 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_UINT16_INVALID ){
+                            if( field_info.fit_type != FIT_TYPE_NONE){
+                                fields->string_values[ fields->string_count ] = val;
+                                fields->string_types[ fields->string_count ] = field_info.fit_type;
+                                added_string = true;
+                            }else{
+                                fields->double_values[ fields->double_count ] = (double)val;
+                                added_double = true;
+                            }
+                        }
+                        break;
+                    }
+                    case 5:
+                    {
+                        FIT_SINT32 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_SINT32_INVALID ){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 6:
+                    case 12: // FIT_UINT32Z (flag but same size)
+                    {
+                        FIT_UINT32 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_UINT32_INVALID ){
+                            if( (field_info.fit_flag & FIT_FLAG_DATE) == FIT_FLAG_DATE){
+                                // Fit file are in seconds since UTC 00:00 Dec 31 1989 = -347241600
+                                double ti = (double)val - 347241600;
+                                fields->date_values[ fields->date_count ] = ti;
+                                added_date = true;
+                            }
+                            else if( field_info.fit_type != FIT_TYPE_NONE){
+                                fields->string_values[ fields->string_count ] = val;
+                                fields->string_types[ fields->string_count ] = field_info.fit_type;
+                                added_string = true;
+                            }else{
+                                fields->double_values[ fields->double_count ] = (double)val;
+                                added_double = true;
+                            }
+                        }
+                        break;
+                    }
+                    case 8:
+                    {
+                        FIT_FLOAT32 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        // the invalid float is a NaN: this comparison never filters (kept as is)
+                        if( val != FIT_FLOAT32_INVALID ){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 9:
+                    {
+                        FIT_FLOAT64 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        // compares with the float32 invalid (a NaN): never filters (kept as is)
+                        if( val != FIT_FLOAT32_INVALID ){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 14:
+                    {
+                        FIT_SINT64 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_SINT64_INVALID){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 15:
+                    case 16: // FIT_UINT64Z (flag, note no type of size 64)
+                    {
+                        FIT_UINT64 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( val != FIT_UINT64_INVALID){
+                            fields->double_values[ fields->double_count ] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                }
+                // Arrays of dates or enums are not joined: the last valid element is kept.
+                if( is_array && added_double){
+                    double element = fields->double_values[fields->double_count];
+                    if( field_info.scale != FIT_SCALE_NONE){
+                        element /= (double) field_info.scale;
+                        if( field_info.offset != FIT_OFFSET_NONE ){
+                            element -= (double)field_info.offset;
+                        }
+                    }
+                    char formatted[32];
+                    fit_interp_format_double(formatted, sizeof(formatted), element);
+                    if( in_array_string ){
+                        fit_interp_dynamic_append(interp, "|", 1);
+                    }else{
+                        in_array_string = true;
+                        fields->string_values[ fields->string_count ] = fit_interp_dynamic_begin(interp);
+                        fields->string_types[ fields->string_count ] = FIT_TYPE_DYNAMIC_STRING;
+                    }
+                    fit_interp_dynamic_append(interp, formatted, strlen(formatted));
+                    // In array we are converting doubles into strings
+                    added_double = false;
+                }
+                if( in_array_string ){
+                    added_string = true;
+                }
+                mesg_buf += base_type_size;
+            }
+        }
+        if( added_double ){
+            if( fields->double_count < FIT_MAX_FIELD_COUNT ){
+                if( field_info.scale != FIT_SCALE_NONE){
+                    fields->double_values[ fields->double_count ] /= (double) field_info.scale;
+                    if( field_info.offset != FIT_OFFSET_NONE ){
+                        fields->double_values[ fields->double_count ] -= (double)field_info.offset;
+                    }
+                }
+                fields->double_fields[ fields->double_count ] = field_num;
+                fields->double_count++;
+            }
+        }
+        else if( added_string ){
+            if( fields->string_count < FIT_MAX_FIELD_COUNT ){
+                fields->string_fields[ fields->string_count ] = field_num;
+                fields->string_count++;
+            }
+        }else if( added_date ){
+            if( fields->date_count < FIT_MAX_FIELD_COUNT ){
+                fields->date_fields[ fields->date_count ] = field_num;
+                fields->date_count++;
+            }
+        }
+    }
+    // Now do a loop for fix strings that have pending types
+    // this means the depending field wasn't populated in the first loop
+    for (field = 0; field < fields->string_count; field++){
+        if( fields->string_types[ field ] == FIT_TYPE_PENDING ){
+            FIT_UINT16 field_num = fields->string_fields[ field ];
+            FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, fields );
+            fields->string_types[ field ] = field_info.fit_type;
+        }
+    }
+    return FIT_TRUE;
+}

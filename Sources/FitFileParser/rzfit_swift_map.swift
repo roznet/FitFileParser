@@ -1,5 +1,6 @@
 // This file is auto generated, Do not edit
 
+import Foundation
 import FitFileParserC
 
 extension FitFile {

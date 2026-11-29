@@ -39,3 +39,23 @@ typedef struct {
 }FIT_INTERP_FIELD;
 
 extern FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * _Nullable interp, FIT_UINT16 field);
+
+/// Interpreter state: the fields of the last message and the dynamic strings they point to
+/// (strings from the file, and numeric arrays joined as "a|b|c"). Allocate it, then call
+/// fit_interp_init once and fit_interp_free when done.
+typedef struct {
+    FIT_INTERP_FIELD fields;
+    // dynamic string i is dynamic_bytes[dynamic_offsets[i] ..< +dynamic_lengths[i]], UTF-8 as
+    // found in the file (not validated, not NUL-terminated)
+    FIT_UINT16 dynamic_count;
+    FIT_UINT32 dynamic_offsets[FIT_INTERP_MAX_FIELD];
+    FIT_UINT32 dynamic_lengths[FIT_INTERP_MAX_FIELD];
+    char * _Nullable dynamic_bytes;
+    FIT_UINT32 dynamic_capacity;
+    FIT_UINT32 dynamic_used;
+} FIT_INTERP_STATE;
+
+extern void fit_interp_init( FIT_INTERP_STATE * _Nonnull interp );
+extern void fit_interp_free( FIT_INTERP_STATE * _Nonnull interp );
+/// Interpret the message `convert` just decoded. Returns FIT_TRUE.
+extern FIT_BOOL fit_interp_message( FIT_INTERP_STATE * _Nonnull interp, const FIT_CONVERT_STATE * _Nonnull convert );
