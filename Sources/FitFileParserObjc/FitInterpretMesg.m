@@ -9,6 +9,19 @@
 #import "fit_convert.h"
 #import "rzfit_objc_map.h"
 #import "FitInterpretMesg.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/// Format an array element the same way on every platform (plain C, no NSNumber), so the
+/// output stays identical once this file is ported to C and built on Linux.
+/// 15 significant digits when that reads back as the same double, else 17 (always exact).
+/// Integers print without a decimal point: 439531, -1.
+static void fit_interp_format_double(char * buf, size_t size, double value){
+    snprintf(buf, size, "%.15g", value);
+    if( strtod(buf, NULL) != value ){
+        snprintf(buf, size, "%.17g", value);
+    }
+}
 
 FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field){
     if( interp != nil){
@@ -103,11 +116,17 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
             }
             added_string = true;
         }else{
-            BOOL in_array = false;
+            // More than one element: numeric values are joined as "a|b|c" in a dynamic string,
+            // each with scale and offset applied. Invalid elements are skipped.
+            BOOL is_array = state->convert_table[state->mesg_index].fields[field].size > base_type_size;
             NSMutableString * arrayString = nil;
 
             for (field_size = 0; field_size < state->convert_table[state->mesg_index].fields[field].size; field_size += base_type_size)
             {
+                if( is_array ){
+                    // added_double only says whether this element decoded to a double
+                    added_double = false;
+                }
                 switch( base_type_num ){
                     case 1:
                     case 13://Byte
@@ -230,23 +249,31 @@ FIT_UINT32 fit_interp_string_value( FIT_INTERP_FIELD * interp, FIT_UINT16 field)
                         break;
                     }
                 }
-                // Skip case of array of date or strings.
-                if( in_array && added_double){
+                // Arrays of dates or enums are not joined: as before, the last valid element is kept.
+                if( is_array && added_double){
+                    double element = _fields.double_values[_fields.double_count];
+                    if( field_info.scale != FIT_SCALE_NONE){
+                        element /= (double) field_info.scale;
+                        if( field_info.offset != FIT_OFFSET_NONE ){
+                            element -= (double)field_info.offset;
+                        }
+                    }
+                    char formatted[32];
+                    fit_interp_format_double(formatted, sizeof(formatted), element);
                     if( arrayString ){
-                        [arrayString appendFormat:@"|%@",@(_fields.double_values[_fields.double_count]) ];
+                        [arrayString appendFormat:@"|%s", formatted ];
                     }else{
-                        arrayString = [NSMutableString stringWithFormat:@"%@",@(_fields.double_values[_fields.double_count]) ];
+                        arrayString = [NSMutableString stringWithFormat:@"%s", formatted ];
                         _fields.string_values[ _fields.string_count ] = (FIT_UINT32)self.dynamicStrings.count;
                         _fields.string_types[ _fields.string_count ] = FIT_TYPE_DYNAMIC_STRING;
                         [self.dynamicStringsStore addObject:arrayString ];
-                        _fields.string_types[ _fields.string_count ] = FIT_TYPE_DYNAMIC_STRING;
                     }
-                    
                     // In array we are converting doubles into strings
                     added_double = false;
+                }
+                if( arrayString ){
                     added_string = true;
                 }
-                in_array = true;
                 mesg_buf += base_type_size;
             }
         }
