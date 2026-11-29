@@ -105,11 +105,16 @@ public class FitFile {
                             }
                             if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(&state) {
                                 if( mesg == FitMessageType.field_description){
-                                    dev_parser.recordDeveloperField(uptr)
-                                    // Units are only picked up once some message has carried developer
-                                    // data (dev_data_buffer_index != 0): kept as the Objective-C parser did
-                                    if state.dev_data_buffer_index != 0,
-                                       let _devunits = dev_parser.units(),
+                                    if state.raw_mesg == 1 {
+                                        // raw mode keeps the fields in file order: rebuild the struct
+                                        var desc = FIT_FIELD_DESCRIPTION_MESG()
+                                        if fit_interp_to_reference(&state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
+                                            dev_parser.recordDeveloperField(desc)
+                                        }
+                                    } else {
+                                        dev_parser.recordDeveloperField(UnsafeRawPointer(uptr).loadUnaligned(as: FIT_FIELD_DESCRIPTION_MESG.self))
+                                    }
+                                    if let _devunits = dev_parser.units(),
                                        let _devnative = dev_parser.nativeFields() {
                                         devunits = _devunits
                                         devnative = _devnative
@@ -118,18 +123,14 @@ public class FitFile {
                                 if( state.raw_mesg == 1){
                                     if interp.interpret(&state){
                                         let fmesg = interp.build_fit_message()
-                                        if let dev = dev_parser.parseData(mesgNum: mesg, devDataLength: Int(state.dev_data_buffer_index)) {
-                                            fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
-                                        }
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: &state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }
                                 }else{
                                     if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
                                     {
-                                        if let dev = dev_parser.parseData(mesgNum: mesg, devDataLength: Int(state.dev_data_buffer_index)) {
-                                            fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
-                                        }
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: &state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }

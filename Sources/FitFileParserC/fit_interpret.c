@@ -352,3 +352,37 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
     }
     return FIT_TRUE;
 }
+
+FIT_BOOL fit_interp_to_reference( const FIT_CONVERT_STATE * state, void * out, FIT_UINT16 out_size ){
+    const FIT_MESG_CONVERT * convert = &state->convert_table[state->mesg_index];
+    const FIT_MESG_DEF * reference = Fit_GetMesgDef(convert->global_mesg_num);
+    if( reference == FIT_NULL || Fit_GetMesgSize(convert->global_mesg_num) > out_size ){
+        return FIT_FALSE;
+    }
+    Fit_InitMesg(reference, out);
+    for( FIT_UINT8 field = 0; field < convert->num_fields; field++ ){
+        FIT_UINT8 field_num = convert->fields[field].num;
+        FIT_UINT8 size = convert->fields[field].size;
+        FIT_FIELD_DEF field_def = Fit_GetFieldDef(reference, field_num);
+        if( field_def.field_def_num == FIT_FIELD_NUM_INVALID ){
+            continue;
+        }
+        FIT_UINT8 base_type_num = field_def.base_type & FIT_BASE_TYPE_NUM_MASK;
+        bool any_size = base_type_num == (FIT_BASE_TYPE_STRING & FIT_BASE_TYPE_NUM_MASK)
+                     || base_type_num == (FIT_BASE_TYPE_BYTE & FIT_BASE_TYPE_NUM_MASK);
+        if( !any_size && size != field_def.size ){
+            continue;
+        }
+        FIT_UINT16 offset = Fit_GetFieldOffset(reference, field_num);
+        if( offset == FIT_UINT16_INVALID ){
+            continue;
+        }
+        FIT_UINT8 copy = size < field_def.size ? size : field_def.size;
+        memcpy((FIT_UINT8 *)out + offset, &state->u.mesg[convert->fields[field].offset_local], copy);
+        if( base_type_num == (FIT_BASE_TYPE_STRING & FIT_BASE_TYPE_NUM_MASK) && copy < field_def.size ){
+            // a shorter string: terminate it (the invalid string fill is 0 already)
+            ((FIT_UINT8 *)out)[offset + copy] = 0;
+        }
+    }
+    return FIT_TRUE;
+}

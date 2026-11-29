@@ -59,3 +59,11 @@ extern void fit_interp_init( FIT_INTERP_STATE * _Nonnull interp );
 extern void fit_interp_free( FIT_INTERP_STATE * _Nonnull interp );
 /// Interpret the message `convert` just decoded. Returns FIT_TRUE.
 extern FIT_BOOL fit_interp_message( FIT_INTERP_STATE * _Nonnull interp, const FIT_CONVERT_STATE * _Nonnull convert );
+
+/// Copy the message `convert` just decoded in raw (.generic) mode into the layout of its
+/// generated struct (rzfit_c_reference_mesg.h, the one .fast reads), matching fields by
+/// number: in raw mode fields are in the order of the file, not of the struct. Fields the
+/// struct lacks are dropped, missing ones stay invalid; strings and byte arrays are cut or
+/// padded, other fields must have the struct's size. FIT_FALSE if there is no such struct
+/// or it is larger than out_size.
+extern FIT_BOOL fit_interp_to_reference( const FIT_CONVERT_STATE * _Nonnull convert, void * _Nonnull out, FIT_UINT16 out_size );

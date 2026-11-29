@@ -29,20 +29,23 @@ import FitFileParserC
 /// Developer fields: their definitions (from `field_description` messages) and their
 /// values in each data message.
 ///
-/// Ported from the Objective-C `FitDevDataParser` so the library builds on Linux. The
-/// output is kept identical, including these behaviours of the original:
-/// - `fit_convert` only resets its developer data buffer for messages that carry developer
-///   data, so a message without any gets the values of the last one that had some.
-/// - Values are converted as `NSNumber` did: 32-bit unsigned values wrap through `Int32`,
-///   64-bit values through `Int64`.
-/// - If a 64-bit value is not exactly representable as a `Double`, the message gets no
-///   developer values at all (the old `as? [String:Double]` bridge failed as a whole).
+/// Each data message is decoded with its own developer field definitions (field number,
+/// size and developer data index, kept by `fit_convert`), matched to the `field_description`
+/// with the same developer data index and field number, as the Garmin SDKs do. Values are
+/// raw (developer fields have no profile scale), and invalid values are dropped.
 public class FitDevDataParser {
-    private static let maxDevFields = 64
-    private static let devDataBufferSize = 256
+    /// developer data of one message: up to 255 fields of up to 255 bytes
+    private static let devDataBufferSize = Int(FIT_UINT16.max)
+
+    private struct Key: Hashable {
+        let developerDataIndex: FIT_UINT8
+        let fieldNumber: FIT_UINT8
+    }
 
     private let devDataBuffer: UnsafeMutablePointer<FIT_UINT8>
-    private var descriptions: [FIT_FIELD_DESCRIPTION_MESG] = []
+    private var descriptions: [Key: FIT_FIELD_DESCRIPTION_MESG] = [:]
+    /// in the order received, for nativeFields()
+    private var descriptionOrder: [Key] = []
     private var cacheUnits: [String: String] = [:]
     private let knownUnits: [String]
 
@@ -62,13 +65,17 @@ public class FitDevDataParser {
         state.dev_data_buffer_size = FIT_UINT16(FitDevDataParser.devDataBufferSize)
     }
 
-    /// Record a `field_description` message.
-    func recordDeveloperField(_ mesg: UnsafePointer<UInt8>) {
-        guard descriptions.count < FitDevDataParser.maxDevFields else { return }
-        let desc = UnsafeRawPointer(mesg).loadUnaligned(as: FIT_FIELD_DESCRIPTION_MESG.self)
-        descriptions.append(desc)
+    /// Record a `field_description` message, in the layout of its generated struct (in
+    /// .generic mode, convert it with fit_interp_to_reference first). A later one with the
+    /// same developer data index and field number replaces the earlier one.
+    func recordDeveloperField(_ desc: FIT_FIELD_DESCRIPTION_MESG) {
+        let key = Key(developerDataIndex: desc.developer_data_index, fieldNumber: desc.field_definition_number)
+        if descriptions[key] == nil {
+            descriptionOrder.append(key)
+        }
+        descriptions[key] = desc
 
-        guard let key = FitDevDataParser.fieldName(desc), var unit = FitDevDataParser.units(desc) else { return }
+        guard let name = FitDevDataParser.fieldName(desc), var unit = FitDevDataParser.units(desc) else { return }
         // if it matches a known unit, use that spelling for consistency (last match wins)
         let lower = unit.lowercased()
         for one in knownUnits where one.lowercased() == lower {
@@ -79,99 +86,80 @@ public class FitDevDataParser {
                 // record both so later we can find it as native as well
                 cacheUnits[native] = unit
             }
-            cacheUnits[key] = unit
+            cacheUnits[name] = unit
         }
     }
 
-    /// Developer values of the current message, keyed by field name, or by the native field
-    /// name when the developer field declares one. `nil` in the one case described above.
-    /// - Parameters:
-    ///   - mesgNum: the current message number
-    ///   - devDataLength: `dev_data_buffer_index` of the convert state
-    func parseData(mesgNum: FIT_MESG_NUM, devDataLength: Int) -> [FitFieldKey: Double]? {
+    /// Developer values of the message just decoded, keyed by field name, or by the native
+    /// field name when the developer field declares one. Empty if it has no developer data.
+    func parseData(state: UnsafePointer<FIT_CONVERT_STATE>) -> [FitFieldKey: Double] {
         var rv: [FitFieldKey: Double] = [:]
-        if devDataLength == 0 {
+        let count = Int(FitConvert_GetDevFieldCount(state))
+        guard count > 0, let defs = FitConvert_GetDevFieldDefs(state) else {
             return rv
         }
-        var index = 0
-        for desc in descriptions {
-            guard (desc.native_mesg_num == mesgNum || desc.native_mesg_num == FIT_MESG_NUM_INVALID) && index < devDataLength else {
+        let available = min(Int(state.pointee.dev_data_buffer_index), FitDevDataParser.devDataBufferSize)
+        var offset = 0
+        for i in 0..<count {
+            let def = defs[i]
+            let size = Int(def.size)
+            defer { offset += size }
+            guard offset + size <= available,
+                  let desc = descriptions[Key(developerDataIndex: def.developer_data_index, fieldNumber: def.field_num)],
+                  let value = FitDevDataParser.value(UnsafeRawPointer(devDataBuffer + offset), size: size, baseType: desc.fit_base_type_id),
+                  let name = FitDevDataParser.nativeName(desc) ?? FitDevDataParser.fieldName(desc) else {
                 continue
             }
-            let size: Int
-            switch desc.fit_base_type_id {
-            case FIT_FIT_BASE_TYPE_ENUM, FIT_FIT_BASE_TYPE_SINT8, FIT_FIT_BASE_TYPE_BYTE,
-                 FIT_FIT_BASE_TYPE_UINT8Z, FIT_FIT_BASE_TYPE_UINT8:
-                size = 1
-            case FIT_FIT_BASE_TYPE_SINT16, FIT_FIT_BASE_TYPE_UINT16Z, FIT_FIT_BASE_TYPE_UINT16:
-                size = 2
-            case FIT_FIT_BASE_TYPE_SINT32, FIT_FIT_BASE_TYPE_UINT32Z, FIT_FIT_BASE_TYPE_UINT32, FIT_FIT_BASE_TYPE_FLOAT32:
-                size = 4
-            case FIT_FIT_BASE_TYPE_FLOAT64, FIT_FIT_BASE_TYPE_SINT64, FIT_FIT_BASE_TYPE_UINT64Z, FIT_FIT_BASE_TYPE_UINT64:
-                size = 8
-            default:
-                // strings and unknown types are skipped without moving the index
-                continue
-            }
-            // the original read past the buffer here; stop instead
-            guard index + size <= FitDevDataParser.devDataBufferSize else {
-                break
-            }
-            let raw = UnsafeRawPointer(devDataBuffer + index)
-            index += size
-
-            var value: Double? = nil
-            switch desc.fit_base_type_id {
-            case FIT_FIT_BASE_TYPE_ENUM:
-                let v = raw.load(as: FIT_ENUM.self)
-                if v != FIT_ENUM_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_SINT8:
-                let v = raw.load(as: FIT_SINT8.self)
-                if v != FIT_SINT8_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_BYTE, FIT_FIT_BASE_TYPE_UINT8Z, FIT_FIT_BASE_TYPE_UINT8:
-                let v = raw.load(as: FIT_UINT8.self)
-                if v != FIT_UINT8_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_SINT16:
-                let v = raw.loadUnaligned(as: FIT_SINT16.self)
-                if v != FIT_SINT16_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_UINT16Z, FIT_FIT_BASE_TYPE_UINT16:
-                let v = raw.loadUnaligned(as: FIT_UINT16.self)
-                if v != FIT_UINT16_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_SINT32:
-                let v = raw.loadUnaligned(as: FIT_SINT32.self)
-                if v != FIT_SINT32_INVALID { value = Double(v) }
-            case FIT_FIT_BASE_TYPE_UINT32Z, FIT_FIT_BASE_TYPE_UINT32:
-                let v = raw.loadUnaligned(as: FIT_UINT32.self)
-                // numberWithInt: wrapped values above 2^31
-                if v != FIT_UINT32_INVALID { value = Double(Int32(truncatingIfNeeded: v)) }
-            case FIT_FIT_BASE_TYPE_FLOAT32:
-                // invalid is all bits set (a NaN): compare the bits
-                let bits = raw.loadUnaligned(as: FIT_UINT32.self)
-                if bits != FIT_UINT32_INVALID { value = Double(Float(bitPattern: bits)) }
-            case FIT_FIT_BASE_TYPE_FLOAT64:
-                let bits = raw.loadUnaligned(as: FIT_UINT64.self)
-                if bits != FIT_UINT64_INVALID { value = Double(bitPattern: bits) }
-            case FIT_FIT_BASE_TYPE_SINT64:
-                let v = raw.loadUnaligned(as: FIT_SINT64.self)
-                if v != FIT_SINT64_INVALID {
-                    guard let d = Double(exactly: v) else { return nil }
-                    value = d
-                }
-            case FIT_FIT_BASE_TYPE_UINT64Z, FIT_FIT_BASE_TYPE_UINT64:
-                let v = raw.loadUnaligned(as: FIT_UINT64.self)
-                if v != FIT_UINT64_INVALID {
-                    // numberWithLong: reinterpreted the value as signed
-                    guard let d = Double(exactly: Int64(bitPattern: v)) else { return nil }
-                    value = d
-                }
-            default:
-                break
-            }
-            if let value = value, let name = FitDevDataParser.nativeName(desc) ?? FitDevDataParser.fieldName(desc) {
-                rv[name] = value
-            }
+            rv[name] = value
         }
         return rv
+    }
+
+    /// A scalar numeric value, nil if invalid, or for strings, arrays and unknown types.
+    /// Invalid values are the FIT ones for each base type (0 for the z types).
+    private static func value(_ raw: UnsafeRawPointer, size: Int, baseType: FIT_UINT8) -> Double? {
+        func load<T: FixedWidthInteger>(_ type: T.Type, invalid: T) -> Double? {
+            guard size == MemoryLayout<T>.size else { return nil }
+            let v = raw.loadUnaligned(as: T.self)
+            return v == invalid ? nil : Double(v)
+        }
+        switch baseType {
+        case FIT_FIT_BASE_TYPE_ENUM, FIT_FIT_BASE_TYPE_UINT8, FIT_FIT_BASE_TYPE_BYTE:
+            return load(FIT_UINT8.self, invalid: 0xFF)
+        case FIT_FIT_BASE_TYPE_UINT8Z:
+            return load(FIT_UINT8.self, invalid: 0)
+        case FIT_FIT_BASE_TYPE_SINT8:
+            return load(FIT_SINT8.self, invalid: FIT_SINT8.max)
+        case FIT_FIT_BASE_TYPE_SINT16:
+            return load(FIT_SINT16.self, invalid: FIT_SINT16.max)
+        case FIT_FIT_BASE_TYPE_UINT16:
+            return load(FIT_UINT16.self, invalid: FIT_UINT16.max)
+        case FIT_FIT_BASE_TYPE_UINT16Z:
+            return load(FIT_UINT16.self, invalid: 0)
+        case FIT_FIT_BASE_TYPE_SINT32:
+            return load(FIT_SINT32.self, invalid: FIT_SINT32.max)
+        case FIT_FIT_BASE_TYPE_UINT32:
+            return load(FIT_UINT32.self, invalid: FIT_UINT32.max)
+        case FIT_FIT_BASE_TYPE_UINT32Z:
+            return load(FIT_UINT32.self, invalid: 0)
+        case FIT_FIT_BASE_TYPE_SINT64:
+            return load(FIT_SINT64.self, invalid: FIT_SINT64.max)
+        case FIT_FIT_BASE_TYPE_UINT64:
+            return load(FIT_UINT64.self, invalid: FIT_UINT64.max)
+        case FIT_FIT_BASE_TYPE_UINT64Z:
+            return load(FIT_UINT64.self, invalid: 0)
+        case FIT_FIT_BASE_TYPE_FLOAT32:
+            // invalid is all bits set (a NaN): compare the bits
+            guard size == 4 else { return nil }
+            let bits = raw.loadUnaligned(as: FIT_UINT32.self)
+            return bits == FIT_UINT32.max ? nil : Double(Float(bitPattern: bits))
+        case FIT_FIT_BASE_TYPE_FLOAT64:
+            guard size == 8 else { return nil }
+            let bits = raw.loadUnaligned(as: FIT_UINT64.self)
+            return bits == FIT_UINT64.max ? nil : Double(bitPattern: bits)
+        default:
+            return nil
+        }
     }
 
     /// Native field number for each developer field that declares one, by field name.
@@ -181,7 +169,8 @@ public class FitDevDataParser {
             return nil
         }
         var rv: [FitFieldKey: Int] = [:]
-        for desc in descriptions where desc.native_field_num != FIT_FIELD_NUM_INVALID {
+        for key in descriptionOrder {
+            guard let desc = descriptions[key], desc.native_field_num != FIT_FIELD_NUM_INVALID else { continue }
             if let name = FitDevDataParser.fieldName(desc) {
                 rv[name] = Int(desc.native_field_num)
             }
@@ -223,7 +212,7 @@ public class FitDevDataParser {
 
     /// The profile name of the native field this developer field duplicates, if any.
     /// Names match the removed Objective-C table, including its fallback for a message the
-    /// profile does not define.
+    /// profile does not define (MESG_NUM_x_FIELD_y).
     private static func nativeName(_ desc: FIT_FIELD_DESCRIPTION_MESG) -> String? {
         guard desc.native_mesg_num != FIT_MESG_NUM_INVALID && desc.native_field_num != FIT_FIELD_NUM_INVALID else {
             return nil

@@ -228,6 +228,7 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
 
                   state->mesg_sizes[state->mesg_index] = 0;
                   state->dev_data_sizes[state->mesg_index] = 0;
+                  state->dev_field_counts[state->mesg_index] = 0;
                   state->decode_state = FIT_CONVERT_DECODE_RESERVED1;
                }
             }
@@ -432,19 +433,23 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
             break;
 
          case FIT_CONVERT_DECODE_DEV_FIELD_DEF:
-            // Doesn't matter yet
+            // local patch: keep the definition (num_fields is at most 255, the array size)
+            state->dev_field_defs[state->mesg_index][state->field_index].field_num = datum;
             state->decode_state = FIT_CONVERT_DECODE_DEV_FIELD_SIZE;
             break;
 
          case FIT_CONVERT_DECODE_DEV_FIELD_SIZE:
-            // Just keep track of the amount of data that we need to ignore
+            // Keep track of the amount of data to read
             state->dev_data_sizes[state->mesg_index] += datum;
+            state->dev_field_defs[state->mesg_index][state->field_index].size = datum;
             state->decode_state = FIT_CONVERT_DECODE_DEV_FIELD_INDEX;
             break;
 
          case FIT_CONVERT_DECODE_DEV_FIELD_INDEX:
+            state->dev_field_defs[state->mesg_index][state->field_index].developer_data_index = datum;
             // Increment the number of fields that we have read
             state->field_index++;
+            state->dev_field_counts[state->mesg_index] = state->field_index;
 
             if (state->field_index >= state->num_fields)
                state->decode_state = FIT_CONVERT_DECODE_RECORD;
@@ -635,6 +640,21 @@ void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
 {
    return state->u.mesg;
 }
+
+#if defined(FIT_CONVERT_MULTI_THREAD)
+///////////////////////////////////////////////////////////////////////
+// local patch: developer field definitions of the message just decoded. Its developer data
+// is in dev_data_buffer, in this order, each def.size bytes.
+FIT_UINT8 FitConvert_GetDevFieldCount(const FIT_CONVERT_STATE *state)
+{
+   return state->dev_field_counts[state->mesg_index];
+}
+
+const FIT_CONVERT_DEV_FIELD_DEF *FitConvert_GetDevFieldDefs(const FIT_CONVERT_STATE *state)
+{
+   return state->dev_field_defs[state->mesg_index];
+}
+#endif
 
 ///////////////////////////////////////////////////////////////////////
 #if defined(FIT_CONVERT_MULTI_THREAD)
