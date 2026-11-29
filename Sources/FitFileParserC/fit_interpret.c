@@ -243,9 +243,12 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                     case 8:
                     {
                         FIT_FLOAT32 val;
+                        FIT_UINT32 bits;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        // the invalid float is a NaN: this comparison never filters (kept as is)
-                        if( val != FIT_FLOAT32_INVALID ){
+                        memcpy(&bits, mesg_buf, sizeof(bits));
+                        // the invalid value is all bits set, a NaN: compare the bits, since a
+                        // NaN compares unequal to everything
+                        if( bits != FIT_UINT32_INVALID ){
                             fields->double_values[ fields->double_count ] = (double)val;
                             added_double = true;
                         }
@@ -254,9 +257,11 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                     case 9:
                     {
                         FIT_FLOAT64 val;
+                        FIT_UINT64 bits;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        // compares with the float32 invalid (a NaN): never filters (kept as is)
-                        if( val != FIT_FLOAT32_INVALID ){
+                        memcpy(&bits, mesg_buf, sizeof(bits));
+                        // invalid is all bits set (a NaN), compared as bits
+                        if( bits != FIT_UINT64_INVALID ){
                             fields->double_values[ fields->double_count ] = (double)val;
                             added_double = true;
                         }

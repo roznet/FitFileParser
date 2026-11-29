@@ -34,8 +34,7 @@ import FitFileParserC
 /// - `fit_convert` only resets its developer data buffer for messages that carry developer
 ///   data, so a message without any gets the values of the last one that had some.
 /// - Values are converted as `NSNumber` did: 32-bit unsigned values wrap through `Int32`,
-///   64-bit values through `Int64`, floats are never filtered as invalid (the invalid float
-///   is a NaN, which compares unequal to everything).
+///   64-bit values through `Int64`.
 /// - If a 64-bit value is not exactly representable as a `Double`, the message gets no
 ///   developer values at all (the old `as? [String:Double]` bridge failed as a whole).
 public class FitDevDataParser {
@@ -146,10 +145,12 @@ public class FitDevDataParser {
                 // numberWithInt: wrapped values above 2^31
                 if v != FIT_UINT32_INVALID { value = Double(Int32(truncatingIfNeeded: v)) }
             case FIT_FIT_BASE_TYPE_FLOAT32:
-                // the invalid float is a NaN, so the original check never filtered anything
-                value = Double(raw.loadUnaligned(as: FIT_FLOAT32.self))
+                // invalid is all bits set (a NaN): compare the bits
+                let bits = raw.loadUnaligned(as: FIT_UINT32.self)
+                if bits != FIT_UINT32_INVALID { value = Double(Float(bitPattern: bits)) }
             case FIT_FIT_BASE_TYPE_FLOAT64:
-                value = raw.loadUnaligned(as: FIT_FLOAT64.self)
+                let bits = raw.loadUnaligned(as: FIT_UINT64.self)
+                if bits != FIT_UINT64_INVALID { value = Double(bitPattern: bits) }
             case FIT_FIT_BASE_TYPE_SINT64:
                 let v = raw.loadUnaligned(as: FIT_SINT64.self)
                 if v != FIT_SINT64_INVALID {
