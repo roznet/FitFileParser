@@ -2,7 +2,7 @@
 
 > Plan to build and run FitFileParser on Linux, keeping the iOS/macOS Swift API, and to ship a static `fitjson` binary for the ConnectStats server.
 
-Status: Phase 1 done (golden tests, benchmark baseline, this plan), on branch `linux-port`. Phases 2 (port) and 3 (`fitjson activity`) not started.
+Status: Phase 1 done (golden tests, benchmark baseline, this plan), on branch `linux-port`, rebased on main `27419d0` (FIT profile 21.222.0 and the buffer overflow fixes). The `.generic` array fix is done (`681aa12`). Phases 2 (port) and 3 (`fitjson activity`) not started.
 
 Why: the ConnectStats server (PHP, Docker on Linux) needs the whole FIT file as JSON, to replace its archived PHP parser at import and to feed an MCP server. See connectstats_server `designs/health-mcp.md`: "Parser choice" and "FIT detail: the fitjson contract".
 
@@ -17,13 +17,13 @@ Why: the ConnectStats server (PHP, Docker on Linux) needs the whole FIT file as 
 
 ### Golden tests
 
-`Tests/FitFileParserSwiftTests/GoldenTests.swift` runs `fitjson dump` on every sample in both modes and compares the result with references generated on macOS with the pre-port code (commit `130dc1a`).
+`Tests/FitFileParserSwiftTests/GoldenTests.swift` runs `fitjson dump` on every sample in both modes and compares the result with references generated on macOS with the pre-port code. The references follow the branch: first from main `27419d0`, then updated on purpose by the array fix (`681aa12`).
 
 | Samples | References |
 |---|---|
 | `Tests/.../samples/*.fit` up to 1 MB (4 app samples + `sample.fit` from fit-benchmarks) | `Tests/.../golden/<file>.<mode>.jsonl`, full dump, 29 MB on disk (about 1.7 MB compressed in git) |
 | `large.fit` (above 1 MB) | `golden/large.fit.<mode>.summary.json`: SHA-256 of the dump, bytes, message count, and per message type the message count and per-field counts |
-| `$FITFILEPARSER_PRIVATE_SAMPLES/*.fit` (personal data, GPS) | `$FITFILEPARSER_PRIVATE_SAMPLES/golden/`, full dumps, never in the repo. Skipped when the variable is unset |
+| `$FITFILEPARSER_PRIVATE_SAMPLES/*.fit` (personal data, GPS; 5 files: ski tour, two strength workouts, a run with running dynamics, a ride with a power meter, documented in that folder's README) | `$FITFILEPARSER_PRIVATE_SAMPLES/golden/`, full dumps, never in the repo. Skipped when the variable is unset |
 
 - Regenerate on purpose: `FITFILEPARSER_UPDATE_GOLDEN=1 swift test --filter GoldenTests`, and commit that diff on its own.
 - When the `large.fit` hash changes: `scripts/golden-full.sh` writes the full dumps to `.build/golden-full/current` and checks the hashes. `scripts/golden-full.sh --ref <commit>` also builds `<commit>` in a temporary worktree and diffs the two. This only works for commits that have `fitjson`.
@@ -55,16 +55,22 @@ One JSON object per message per line:
 
 `fitjson bench <file> [-n N]` parses `Data` already in memory: one warm-up run, then N timed runs, reporting min/median/max. `.generic+dump` adds `interpretedFields()` and the JSON text, which is what `fitjson` does.
 
-Apple M5 Max, macOS 27.2, Swift 6.4.2, release build, N=20, commit `130dc1a` + Phase 1:
+Apple M5 Max, macOS 27.2, Swift 6.4.2, release build, N=20, medians:
 
-| file | `.fast` median | `.generic` median | `.generic+dump` median |
-|---|---:|---:|---:|
-| sample.fit (258 KB, 1 h run) | 9.6 ms | 37.0 ms | 124.1 ms |
-| large.fit (2.7 MB, 12 h) | 166.4 ms | 292.4 ms | 1227.5 ms |
+| file | code | `.fast` | `.generic` | `.generic+dump` |
+|---|---|---:|---:|---:|
+| sample.fit (258 KB, 1 h run) | `130dc1a` (old main) | 9.6 ms | 37.0 ms | 124.1 ms |
+| | `27419d0` (new main) | 10.1 ms | 24.2 ms | 117.3 ms |
+| | `681aa12` (array fix): **port baseline** | 10.2 ms | 21.7 ms | 116.4 ms |
+| large.fit (2.7 MB, 12 h) | `130dc1a` (old main) | 166.4 ms | 292.4 ms | 1227.5 ms |
+| | `27419d0` (new main) | 175.3 ms | 207.8 ms | 1190.1 ms |
+| | `681aa12` (array fix): **port baseline** | 185.8 ms | 220.0 ms | 1297.1 ms |
+
+The array fix doesn't touch `.fast`, yet `.fast` on large.fit moved 6% between those two runs: that is the machine's noise for 20 runs.
 
 fit-benchmarks' own `fitparser` agrees on the same machine (single run, warm: 11/39 ms and 170/305 ms). Its README table is from an M2 Max, so compare like with like only.
 
-"Noticeable regression" for Phase 2: more than 5% on any median, macOS or Linux. Linux numbers come from the same `fitjson bench` in the `swift` Docker image and on the droplet.
+"Noticeable regression" for Phase 2: given the noise above, measure before and after back to back (same session, N=50, alternating builds), and look into anything above 5% that repeats. Compare minimums as well as medians. Linux numbers come from the same `fitjson bench` in the `swift` Docker image and on the droplet.
 
 ## Findings from Phase 1 (pre-existing, now pinned by the goldens)
 
@@ -75,12 +81,17 @@ fit-benchmarks' own `fitparser` agrees on the same machine (single run, warm: 11
    - Example: `developer_id` is 16 bytes but has 15 values in the dump.
    - Arrays are joined before scale is applied, so `time_in_hr_zone` comes out in raw ms (`"439531|1484996|..."`).
    - The `fitjson` contract's `time_in_zone` (bounds, seconds) needs this fixed.
+   - **Fixed in `681aa12`**, before the port. Every element is kept, scale and offset are applied, and invalid elements are still skipped, so positions shift if one in the middle is invalid. Checked against fitdecode on the ski tour and on `leftrightbalancetest` (power zones and times). Arrays of enums and dates are unchanged: the last valid element is kept.
    - Confirmed with fitdecode on the private ski tour. The first session `time_in_zone` has `hr_zone_high_boundary` = `98,119,143,161,183,201` and `time_in_hr_zone` = 103.001 … 0 s, 7 values. We output `119|143|161|183|201` and 6 raw-ms values, so the 103 s below zone 1 are lost.
    - The bounds example in health-mcp.md came from this output and inherits the error.
-4. **Array elements are formatted with `NSNumber` `%@`.** Every array in the samples holds integers, so non-integer formatting is untested.
+4. **Array elements were formatted with `NSNumber` `%@`.** Since `681aa12`, a plain C helper formats them: `%.15g`, or `%.17g` when needed to read back the same double. It is portable and moves to C unchanged. Scaled times now give non-integers (`103.001`), so the samples cover this.
 5. **Two smaller problems in `FitInterpretMesg.m`.** The float64 check compares with `FIT_FLOAT32_INVALID`, and loads are unaligned (`*(FIT_UINT32*)mesg_buf`).
 6. **`FitDevDataParser` converts through `NSNumber`.** It uses `numberWithInt:` for 32-bit unsigned values, so values above 2^31 wrap negative, and `numberWithFloat:` for float32.
-7. **Unknown products still to name** in the samples: `garmin_product_2957`, `3107`, `3296`, `3592`, and `5134` in the ski tour.
+7. **The profile update (main `25d4bfb`, 21.222.0) named most of the unknowns.**
+   - 5134 is `fenix9`, messages 13/104 are `training_settings`/`battery`, `exercise_category_37` is `banded_exercises`.
+   - `lap_field_num_27..30` became the `nec`/`swc` corner positions, and the unnamed session and lap fields of the ski tour have names.
+   - Still unnamed: `local_device_type_8`, and a few fields on older devices.
+8. **Fractional scales have the same problem as finding 1.** `left_power_phase` and the other power phase or position fields have a profile scale of 0.7111111 (degrees). It truncates to 0 in `FIT_SINT16`, so they stay raw (fitdecode: 7.03°, we output 5). Widening `scale` to `double` fixes both.
 
 The port reproduces all of these exactly. Fixes come after, as separate commits that change the goldens on purpose.
 
@@ -107,7 +118,7 @@ The port reproduces all of these exactly. Fixes come after, as separate commits 
    - That halves `rzfit_objc_map` and removes the `stringWithFormat:` defaults, which would need a caller buffer in C.
    - If a C caller ever needs names, emit `const char*` returning `NULL` for unknown values and let the caller format the fallback.
 2. **Emit pure C.** The generated files become `.c`, their headers include `fit.h` instead of `@import Foundation`, and the `rzfit_objc_` prefix becomes `rzfit_c_` (internal names only).
-3. **Separate commit, after the port is proven identical:** widen `FIT_FIELD_INFO.scale`/`offset` (finding 1), which changes the goldens on purpose.
+3. **Separate commit, after the port is proven identical:** make `FIT_FIELD_INFO.scale`/`offset` `double` (findings 1 and 8), which changes the goldens on purpose.
 
 Regenerate, check that every generated file is reproducible from the script, and check that the goldens are identical.
 
@@ -119,9 +130,7 @@ Regenerate, check that every generated file is reproducible from the script, and
 - Dynamic strings go into a byte arena inside the state: a fixed buffer, grown with `realloc`, plus offset/length per string. Swift reads them with `String(decoding:as: UTF8.self)`.
   - That decoding matches `initWithBytes:encoding:NSUTF8StringEncoding` for valid UTF-8.
   - **For invalid UTF-8, ObjC gave `""`.** C has to detect it (or Swift has to validate) to keep that behaviour. This is the main equality risk.
-- Arrays are joined with `snprintf`:
-  - `%lld` for integers.
-  - For non-integers, reproduce what `NSNumber` prints. Before removing the ObjC, capture it in a macOS-only test over a range of doubles (`%.17g` vs `NSNumber.description`), since no sample has fractional arrays.
+- Arrays are joined with the existing `fit_interp_format_double` (finding 4), already plain C.
 - Loads go through `memcpy`: same values, defined behaviour.
 - Why not Swift: this loop runs for every field of every message, and the Swift code would need unsafe pointers over `FIT_CONVERT_STATE` anyway. C keeps the speed and the shape `build_fit_message()` already reads.
 
@@ -196,12 +205,12 @@ Apple platforms are unchanged. On Linux the source API is the same. The tests im
 ### Commit sequence
 
 1. Generator emits C, without the NSString functions; regenerate. Goldens identical.
-2. SDK core `.m` → `.c`; `fit_interpret.c`; `FitDevDataParser.swift`; target renamed to `FitFileParserC`. Goldens identical on macOS; bench within 5%.
+2. SDK core `.m` → `.c`; `fit_interpret.c` (keeping main's `fieldsPointer` and `FIT_MAX_FIELD_COUNT` bounds); `FitDevDataParser.swift`; target renamed to `FitFileParserC`. Goldens identical on macOS; bench against `681aa12`.
 3. Coordinate shim, test cleanup, Linux job in CI. Goldens identical on Linux; bench on Linux and on the droplet.
 4. Static build job. The static binary's dump is identical to the goldens.
-5. *Changes the goldens on purpose:* `training_load_peak` scale (widen `scale`/`offset` in the generator).
-6. *Changes the goldens on purpose:* FIT profile update (`python/fitsdkupdate.py`), which should name the products and fields above.
-7. *Changes the goldens on purpose, to decide:* `.generic` arrays (keep element 0, apply scale). `fitjson`'s `time_in_zone` needs it, but it also changes what the app sees for zone arrays.
+5. *Changes the goldens on purpose:* scale and offset as `double` in the generator (`training_load_peak`, power phase).
+
+Already done before the port: the FIT profile update (main `25d4bfb`) and the `.generic` array fix (`681aa12`).
 
 ## Public API impact
 
@@ -211,7 +220,7 @@ Apple platforms are unchanged. On Linux the source API is the same. The tests im
 | Module `FitFileParserObjc` renamed `FitFileParserC` | `import FitFileParserObjc` stops compiling | Not imported |
 | `CLLocationCoordinate2D` on Linux is our struct | None on Apple platforms | — |
 | New executable product `fitjson`; tools version 5.3 → 5.5 | Needs Xcode 13 or later to resolve the package | Fine |
-| Deliberate fixes (scale, arrays, profile) | Values and names change for those fields in `.generic` | Visible in the app: review the golden diffs with that in mind |
+| Deliberate fixes (profile and arrays done; scale to come) | Values and names change for those fields. Arrays now include element 0, and times are in seconds | Visible in the app: review the golden diffs with that in mind |
 
 Nothing else in the public Swift API changes.
 
@@ -219,8 +228,8 @@ Nothing else in the public Swift API changes.
 
 - **Exact equality across platforms.**
   - Numbers and keys in the dump don't depend on Foundation, and parsing is integer work plus IEEE division and subtraction, so it is identical on arm64 and x86_64.
-  - The remaining risks are invalid UTF-8 strings (see the interpreter section) and the formatting of non-integer arrays (finding 4).
-- **The goldens only cover what the samples contain.** That leaves out invalid UTF-8, float arrays, and developer fields of every base type. The developer fields in the samples are from `running.fit` and `sample.fit`. The private samples (strap, strength `set`, running dynamics, `workout_step`, 1 Hz) extend the coverage.
+  - The remaining risks are invalid UTF-8 strings (see the interpreter section) .
+- **The goldens only cover what the samples contain.** That leaves out invalid UTF-8 and most developer field base types; the developer fields in the samples are from `running.fit` and `sample.fit`. The private samples add strength `set`, running dynamics, a power meter and 1 Hz recording. A chest-strap file is still missing, and no activity file carries `workout_step`.
 - **C macro import.** `FIT_MESG_NUM_*` are `((FIT_MESG_NUM)n)` macros. The same clang importer runs on Linux, so this is low risk, and the CI job proves it.
 - **Endianness and layout.**
   - `fit_config.h` fixes `FIT_ARCH_ENDIAN_LITTLE`. arm64 and x86_64 are both little-endian and LP64.
