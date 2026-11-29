@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(CoreLocation)
 import CoreLocation
+#endif
 @testable import FitFileParser
 @testable import FitFileParserC
 
@@ -199,10 +201,6 @@ final class FitFileParserSwiftTests: XCTestCase {
             }
         }
     }
-    static var allTests = [
-        ("testParsingPerformance", testParsingPerformance),
-        ("testStringForTypeOutOfRangeFallsBack", testStringForTypeOutOfRangeFallsBack),
-    ]
 }
 
 extension FitFileParserSwiftTests {
