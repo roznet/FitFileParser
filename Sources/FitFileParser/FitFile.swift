@@ -151,7 +151,7 @@ public class FitFile {
         var state : FIT_CONVERT_STATE = FIT_CONVERT_STATE()
         var convert_return : FIT_CONVERT_RETURN = FIT_CONVERT_CONTINUE
         
-        let dev_parser = FitDevDataParser(&state, knownUnits: rzfit_swift_known_units())
+        let dev_parser = FitDevDataParser(knownUnits: rzfit_swift_known_units())
         
         fit_set_reference_mesg_defs()
         
@@ -187,8 +187,11 @@ public class FitFile {
                             if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(&state) {
                                 if( mesg == FitMessageType.field_description){
                                     dev_parser.recordDeveloperField(uptr)
-                                    if let _devunits = dev_parser.units(),
-                                       let _devnative = dev_parser.nativeFields() as? [FitFieldKey:Int]{
+                                    // Units are only picked up once some message has carried developer
+                                    // data (dev_data_buffer_index != 0): kept as the Objective-C parser did
+                                    if state.dev_data_buffer_index != 0,
+                                       let _devunits = dev_parser.units(),
+                                       let _devnative = dev_parser.nativeFields() {
                                         devunits = _devunits
                                         devnative = _devnative
                                     }
@@ -196,7 +199,7 @@ public class FitFile {
                                 if( state.raw_mesg == 1){
                                     if interp.interpret(&state){
                                         let fmesg = interp.build_fit_message()
-                                        if let dev = dev_parser.parseData() as? [FitFieldKey:Double]{
+                                        if let dev = dev_parser.parseData(mesgNum: mesg, devDataLength: Int(state.dev_data_buffer_index)) {
                                             fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
                                         }
                                         
@@ -205,7 +208,7 @@ public class FitFile {
                                 }else{
                                     if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
                                     {
-                                        if let dev = dev_parser.parseData() as? [FitFieldKey:Double]{
+                                        if let dev = dev_parser.parseData(mesgNum: mesg, devDataLength: Int(state.dev_data_buffer_index)) {
                                             fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
                                         }
                                         
