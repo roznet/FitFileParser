@@ -23,18 +23,20 @@ fitsdkparser.py -- reads Excel, generates 4 output files:
 **Key files:**
 - `python/fitsdkparser.py` (~81KB) -- main generation script
 - `python/Profile.xlsx` -- Garmin SDK input
-- `python/fitsdkversion.txt` -- tracks current SDK version (21.158.0)
-- `python/fitsdkupdate.py` -- helper for SDK version updates
+- `python/fitsdkversion.txt` -- tracks current SDK version (21.222.0)
+- `python/fitsdkupdate.py` -- copies Profile.xlsx and records the version, from a `garmin/fit-sdk-tools` clone or a full SDK zip
 
 ## Usage Examples
 
 ```bash
-# Generate all mapping code from Profile.xlsx
+# Update to a new SDK version: Garmin publishes Profile.xlsx on github
+git -C ~/Developer/external/fit-sdk-tools pull   # clone of https://github.com/garmin/fit-sdk-tools
 cd python
-python fitsdkparser.py generate Profile.xlsx
+python fitsdkupdate.py ~/Developer/external/fit-sdk-tools   # copies Profile.xlsx, version from git tag
 
-# Update to a new SDK version (updates version tracking)
-python fitsdkupdate.py
+# Generate all mapping code from Profile.xlsx (needs openpyxl)
+python fitsdkparser.py generate Profile.xlsx
+swift test
 ```
 
 ## Key Choices
@@ -56,6 +58,9 @@ python fitsdkupdate.py
 
 - Regeneration overwrites 4 files totaling ~27,000 lines. Always regenerate, never patch.
 - Profile.xlsx format changes between SDK versions can break the parser. The Python script may need updates when Garmin changes the Excel structure.
+- Since the github `fit-sdk-tools` releases (21.2xx), every cell is text: empty cells are `''` and numbers are strings. `Profile.normalize_rows` converts back to `None`/int/float, only in numeric columns so numeric value names (climbing grades `"1"`, `"2"`) stay strings.
+- Some types have numeric value names that collide with values in the bidirectional reverse map; the generator keeps the first case only.
+- `fit-sdk-tools` has no C sources, so `fit.h`/`fit.m`/`fit_crc`/`fit_convert` stay at the last full-SDK version (21.158). They are the generic decoder and nothing depends on their `FIT_PROFILE_VERSION`; use a full SDK zip with `fitsdkupdate.py` if they ever need refreshing.
 - The generated Swift files are large enough to slow down Xcode indexing. This is expected.
 - Any conversion the generator emits on values read from the file must be non-trapping (`exactly:` with a fallback). The base type comes from the file's definition message, not from Profile.xlsx, so values can be wider than the profile type.
 - Component fields (e.g., compressed_speed_distance) require special handling in the generator -- they pack multiple logical fields into one physical field with bit offsets.

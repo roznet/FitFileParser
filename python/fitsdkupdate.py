@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 
-# download latest fit sdk from https://developer.garmin.com/fitconv
+# Two possible sources for the sdk:
 #
-# This will copy the profile, update the version.txt and update the fit sdk c source code comment with the latest version information
-# After the update, run fitsdkparser.py to regenerage the code with the updated profile
+#  1. (preferred) a clone of https://github.com/garmin/fit-sdk-tools
+#       git clone https://github.com/garmin/fit-sdk-tools  (or git pull to update)
+#       ./fitsdkupdate.py /path/to/fit-sdk-tools
+#     This copies Profile.xlsx and saves the version from the git tag in fitsdkversion.txt
+#     The c decoder files (fit.h, fit.m, ...) are not in that repo and are left unchanged,
+#     they rarely change and only matter through Profile.xlsx which drives the generated code
 #
-# run utility against that directory
-#     ./fitsdkupdate.py /path/to/FitSDKRElease_20.XX.00
+#  2. the full sdk zip downloaded from https://developer.garmin.com/fit
+#       ./fitsdkupdate.py /path/to/FitSDKRElease_21.XX.00
+#     This will copy the profile, update the version.txt and update the fit sdk c source code comment with the latest version information
+#
+# After the update, run fitsdkparser.py to regenerate the code with the updated profile
+#     ./fitsdkparser.py generate Profile.xlsx
 
 import re
 import subprocess
@@ -100,8 +108,53 @@ def do_copy( f_from, f_to, execute = False ):
         print( 'Unchanged {} from {}'.format( f_to, f_from ) )
             
         
+def save_version(version):
+    with open( 'fitsdkversion.txt', 'r') as vf:
+        oldversion = vf.readline().rstrip()
+
+    if oldversion == version:
+        print( f'Same version {version}' )
+        print( f'You can run "fitsdkparser.py generate Profile.xlsx" but no changes are expected' )
+    else:
+        print( f'Save fitsdkversion.txt with {version} from {oldversion}' )
+        with open( 'fitsdkversion.txt', 'w' ) as of:
+            of.write( version )
+        print( f'You can run "fitsdkparser.py generate Profile.xlsx" to update the code with latest version' )
+
+def git_version(sdkpath):
+    '''
+    version from the git tag of a fit-sdk-tools clone, tags are like 21.222.0
+    '''
+    try:
+        tag = subprocess.check_output( [ 'git', '-C', sdkpath, 'describe', '--tags', '--abbrev=0' ], text=True ).strip()
+        exact = subprocess.call( [ 'git', '-C', sdkpath, 'describe', '--tags', '--exact-match' ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL ) == 0
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    if not re.fullmatch( r'[0-9]+\.[0-9]+\.[0-9]+', tag ):
+        print( f'Unexpected tag format {tag}' )
+        return None
+    if not exact:
+        print( f'Warning: HEAD of {sdkpath} is not exactly on tag {tag}, using {tag}' )
+    return tag
+
+def update_from_sdk_tools(args):
+    print( 'Checking fit-sdk-tools repo {}'.format(args.sdkpath) )
+    version = git_version( args.sdkpath )
+    if not version:
+        print( f'Could not find the sdk version from git tags in {args.sdkpath}' )
+        return
+    profile_from = os.path.join( args.sdkpath, 'Profile.xlsx' )
+    with open( profile_from, 'rb' ) as pf:
+        if not pf.read(2) == b'PK':
+            print( f'{profile_from} is not an xlsx file, maybe a git lfs pointer? run "git lfs pull" in {args.sdkpath}' )
+            return
+    do_copy( profile_from, 'Profile.xlsx', True )
+    save_version( version )
+
 def check_diffs(args):
-    if os.path.isdir( args.sdkpath ):
+    if os.path.isdir( args.sdkpath ) and not os.path.isdir( os.path.join( args.sdkpath, 'c' ) ) and os.path.isfile( os.path.join( args.sdkpath, 'Profile.xlsx' ) ):
+        update_from_sdk_tools(args)
+    elif os.path.isdir( args.sdkpath ):
         print( 'Checking {}'.format(args.sdkpath) )
 
         files_to_update = [ ]
@@ -139,20 +192,10 @@ def check_diffs(args):
             do_copy( profile_from, profile_to, True )
 
         if version:
-            with open( 'fitsdkversion.txt', 'r') as vf:
-                oldversion = vf.readline().rstrip()
-
-            if oldversion == version:
-                print( f'Same version {version}' )
-                print( f'You can run "fitsdkparser.py generate Profile.xls" but no changes are expected' )
-            else:
-                print( f'Save fitsdkversion.txt with {version} from {oldversion}' )
-                with open( 'fitsdkversion.txt', 'w' ) as of:
-                    of.write( version )
-                print( f'You can run "fitsdkparser.py generate Profile.xls" to update the code with latest version' )
+            save_version( version )
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser( description='diff with sdk' )
-    parser.add_argument( 'sdkpath' )
+    parser = argparse.ArgumentParser( description='update Profile.xlsx and version from fit-sdk-tools repo or full fit sdk' )
+    parser.add_argument( 'sdkpath', help='path to fit-sdk-tools clone or unzipped FitSDKRelease' )
     parser.add_argument( '-v', '--verbose', action='store_true' )
     parser.add_argument( '-d', '--diff', action='store_true', help='start ksdiff to look at diff' )
     parser.add_argument( '-o', '--output', default='../Sources/FitFileParserObjc' )

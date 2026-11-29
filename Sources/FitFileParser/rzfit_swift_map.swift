@@ -3,7 +3,7 @@
 import FitFileParserObjc
 
 extension FitFile {
-  public static let sdkVersion = "21.158.0"
+  public static let sdkVersion = "21.222.0"
 }
 
 //MARK: - Module Entry Point Functions
@@ -94,6 +94,13 @@ func rzfit_swift_build_mesg(mesg_num : FIT_MESG_NUM, uptr : UnsafePointer<UInt8>
                        mesg_values: rzfit_swift_value_dict_for_sport(ptr: $0),
                        mesg_enums:  rzfit_swift_string_dict_for_sport(ptr: $0),
                        mesg_dates:  rzfit_swift_date_dict_for_sport(ptr: $0))
+      }
+    case 13: // training_settings
+      uptr.withMemoryRebound(to: FIT_TRAINING_SETTINGS_MESG.self, capacity: 1) {
+      rv = FitMessage( mesg_num:    13,
+                       mesg_values: rzfit_swift_value_dict_for_training_settings(ptr: $0),
+                       mesg_enums:  rzfit_swift_string_dict_for_training_settings(ptr: $0),
+                       mesg_dates:  rzfit_swift_date_dict_for_training_settings(ptr: $0))
       }
     case 15: // goal
       uptr.withMemoryRebound(to: FIT_GOAL_MESG.self, capacity: 1) {
@@ -290,6 +297,13 @@ func rzfit_swift_build_mesg(mesg_num : FIT_MESG_NUM, uptr : UnsafePointer<UInt8>
                        mesg_values: rzfit_swift_value_dict_for_monitoring_info(ptr: $0),
                        mesg_enums:  rzfit_swift_string_dict_for_monitoring_info(ptr: $0),
                        mesg_dates:  rzfit_swift_date_dict_for_monitoring_info(ptr: $0))
+      }
+    case 104: // battery
+      uptr.withMemoryRebound(to: FIT_BATTERY_MESG.self, capacity: 1) {
+      rv = FitMessage( mesg_num:    104,
+                       mesg_values: rzfit_swift_value_dict_for_battery(ptr: $0),
+                       mesg_enums:  rzfit_swift_string_dict_for_battery(ptr: $0),
+                       mesg_dates:  rzfit_swift_date_dict_for_battery(ptr: $0))
       }
     case 106: // slave_device
       uptr.withMemoryRebound(to: FIT_SLAVE_DEVICE_MESG.self, capacity: 1) {
@@ -501,10 +515,14 @@ func rzfit_swift_known_units( ) -> [String] {
   "mps",
   "semicircles",
   "cycles",
+  "reps",
   "strides",
   "strokes",
+  "pushes",
   "kcal",
   "strides/min",
+  "strokes/min",
+  "pushes/min",
   "lengths",
   "tss",
   "if",
@@ -512,6 +530,7 @@ func rzfit_swift_known_units( ) -> [String] {
   "swim_stroke",
   "J",
   "C",
+  "strokes/length",
   "counts",
   "g/dL",
   "degrees",
@@ -520,7 +539,7 @@ func rzfit_swift_known_units( ) -> [String] {
   "kGrit",
   "Flow",
   "mS",
-  "strokes/min",
+  "strokes / length",
   "m/s,m",
   "Pa",
   "km",
@@ -550,10 +569,11 @@ func rzfit_swift_known_units( ) -> [String] {
   "mL/kg/min",
   "1/32768 s",
   "breaths/min",
-  "degC",
   "gr",
   "bar",
   "L",
+  "seconds",
+  "dB",
   ]
 }
 
@@ -617,6 +637,10 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
       default: return nil
      }
    case "fat_calories": return "kcal / min"
+   case "target_distance": return "m"
+   case "target_speed": return "m/s"
+   case "target_time": return "s"
+   case "precise_target_speed": return "m/s"
    case "gf_low": return "percent"
    case "gf_high": return "percent"
    case "water_density": return "kg/m^3"
@@ -656,8 +680,10 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "total_elapsed_time": return "s"
    case "total_distance": return "m"
    case "total_cycles": return "cycles"
+   case "total_reps": return "reps"
    case "total_strides": return "strides"
    case "total_strokes": return "strokes"
+   case "total_pushes": return "pushes"
    case "total_calories": return "kcal"
    case "total_fat_calories": return "kcal"
    case "avg_speed": return "m/s"
@@ -666,8 +692,14 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "max_heart_rate": return "bpm"
    case "avg_cadence": return "rpm"
    case "avg_running_cadence": return "strides/min"
+   case "avg_swimming_cadence": return "strokes/min"
+   case "avg_paddlesport_cadence": return "strokes/min"
+   case "avg_push_cadence": return "pushes/min"
    case "max_cadence": return "rpm"
    case "max_running_cadence": return "strides/min"
+   case "max_swimming_cadence": return "strokes/min"
+   case "max_paddlesport_cadence": return "strokes/min"
+   case "max_push_cadence": return "pushes/min"
    case "avg_power": return "watts"
    case "max_power": return "watts"
    case "total_ascent": return "m"
@@ -707,6 +739,15 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "min_heart_rate": return "bpm"
    case "avg_lap_time": return "s"
    case "min_altitude": return "m"
+   case "active_time": return "s"
+    case "avg_strokes_per_length": 
+        switch mesg_num {
+      case 18: return "strokes/length" // session
+      case 19: return "strokes / length" // lap
+      case 312: return "strokes / length" // split
+      case 313: return "strokes / length" // split_summary
+      default: return nil
+     }
    case "stroke_count": return "counts"
    case "zone_count": return "counts"
    case "max_ball_speed": return "m/s"
@@ -768,6 +809,7 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "avg_flow": return "Flow"
    case "avg_spo2": return "percent"
    case "avg_stress": return "percent"
+   case "metabolic_calories": return "kcal"
    case "sdrr_hrv": return "mS"
    case "rmssd_hrv": return "mS"
    case "total_fractional_ascent": return "m"
@@ -775,7 +817,7 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "avg_core_temperature": return "C"
    case "min_core_temperature": return "C"
    case "max_core_temperature": return "C"
-   case "avg_swimming_cadence": return "strokes/min"
+   case "avg_grade_adjusted_speed": return "m/s"
    case "position_lat": return "semicircles"
    case "position_long": return "semicircles"
    case "altitude": return "m"
@@ -876,6 +918,7 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "radar_threat_max_approach_speed": return "m/s"
    case "cum_operating_time": return "s"
    case "battery_voltage": return "V"
+   case "capacity": return "%"
    case "wind_direction": return "degrees"
    case "wind_speed": return "m/s"
    case "temperature_feels_like": return "C"
@@ -964,10 +1007,28 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "hang_time": return "s"
    case "avg_vert_speed": return "m/s"
    case "start_elevation": return "m"
+   case "max_grade": return "%"
+   case "min_cadence": return "rpm"
+   case "min_running_cadence": return "strides/min"
+   case "min_swimming_cadence": return "strokes/min"
+   case "min_paddlesport_cadence": return "strokes/min"
+   case "min_push_cadence": return "pushes/min"
+   case "avg_ascent_rate": return "m/s"
+   case "max_ascent_rate": return "m/s"
+   case "avg_descent_rate": return "m/s"
+   case "max_descent_rate": return "m/s"
+   case "total_ascent_time": return "s"
+   case "total_descent_time": return "s"
+   case "total_hang_time": return "s"
+   case "avg_ascent": return "m"
+   case "max_ascent": return "m"
+   case "max_distance": return "m"
+   case "avg_fractional_ascent": return "m"
+   case "max_fractional_ascent": return "m"
+   case "max_total_timer_time": return "s"
    case "current_dist": return "m"
    case "segment_time": return "s"
    case "leader_time": return "s"
-   case "active_time": return "s"
    case "duration_time": return "s"
    case "duration_distance": return "m"
    case "duration_hr": return "% or bpm"
@@ -1051,7 +1112,7 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "stress_level": return "s"
     case "value": 
         switch mesg_num {
-      case 409: return "degC" // hsa_wrist_temperature_data
+      case 409: return "C" // hsa_wrist_temperature_data
       case 371: return "ms" // hrv_value
       default: return nil
      }
@@ -1061,10 +1122,6 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "avg_rmv": return "L/min"
    case "descent_time": return "s"
    case "ascent_time": return "s"
-   case "avg_ascent_rate": return "m/s"
-   case "avg_descent_rate": return "m/s"
-   case "max_ascent_rate": return "m/s"
-   case "max_descent_rate": return "m/s"
    case "time_above_threshold": return "s"
    case "weekly_average": return "ms"
    case "last_night_average": return "ms"
@@ -1080,6 +1137,16 @@ func rzfit_swift_unit_for_field( mesg_num : FIT_UINT16, field : String ) -> Stri
    case "start_pressure": return "bar"
    case "end_pressure": return "bar"
    case "volume_used": return "L"
+   case "start_time": return "seconds"
+   case "start_timezone_offset": return "minutes"
+   case "end_time": return "seconds"
+   case "end_timezone_offset": return "minutes"
+   case "diver_location_accuracy": return "degrees"
+   case "proportional_gain": return "dB"
+   case "integral_gain": return "dB"
+   case "fixed_gain": return "dB"
+   case "transducer_spacing": return "m"
+   case "search_gain": return "dB"
     default: return nil
    }
 }
@@ -1240,30 +1307,70 @@ func rzfit_swift_string_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Str
      case 153: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_sit_up_exercise_name( v ) }
      case 154: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_squat_exercise_name( v ) }
      case 155: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_total_body_exercise_name( v ) }
-     case 156: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_triceps_extension_exercise_name( v ) }
-     case 157: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_warm_up_exercise_name( v ) }
-     case 158: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_run_exercise_name( v ) }
-     case 159: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_water_type( v ) }
-     case 160: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_tissue_model_type( v ) }
-     case 161: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_gas_status( v ) }
-     case 162: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_alert( v ) }
-     case 163: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_alarm_type( v ) }
-     case 164: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_backlight_mode( v ) }
-     case 165: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sleep_level( v ) }
-     case 166: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_spo2_measurement_type( v ) }
-     case 167: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_ccr_setpoint_switch_mode( v ) }
-     case 168: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_gas_mode( v ) }
-     case 169: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_projectile_type( v ) }
-     case 170: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_favero_product( v ) }
-     case 171: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_split_type( v ) }
-     case 172: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_climb_pro_event( v ) }
-     case 173: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_gas_consumption_rate_type( v ) }
-     case 174: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_tap_sensitivity( v ) }
-     case 175: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_radar_threat_level_type( v ) }
-     case 176: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_max_met_speed_source( v ) }
-     case 177: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_max_met_heart_rate_source( v ) }
-     case 178: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_hrv_status( v ) }
-     case 179: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_no_fly_time_mode( v ) }
+     case 156: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_move_exercise_name( v ) }
+     case 157: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_pose_exercise_name( v ) }
+     case 158: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_triceps_extension_exercise_name( v ) }
+     case 159: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_warm_up_exercise_name( v ) }
+     case 160: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_run_exercise_name( v ) }
+     case 161: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_bike_exercise_name( v ) }
+     case 162: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_banded_exercises_exercise_name( v ) }
+     case 163: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_battle_rope_exercise_name( v ) }
+     case 164: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_elliptical_exercise_name( v ) }
+     case 165: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_floor_climb_exercise_name( v ) }
+     case 166: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_indoor_bike_exercise_name( v ) }
+     case 167: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_indoor_row_exercise_name( v ) }
+     case 168: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_ladder_exercise_name( v ) }
+     case 169: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_sandbag_exercise_name( v ) }
+     case 170: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_sled_exercise_name( v ) }
+     case 171: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_sledge_hammer_exercise_name( v ) }
+     case 172: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_stair_stepper_exercise_name( v ) }
+     case 173: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_suspension_exercise_name( v ) }
+     case 174: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_tire_exercise_name( v ) }
+     case 175: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_bike_outdoor_exercise_name( v ) }
+     case 176: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_run_indoor_exercise_name( v ) }
+     case 177: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_water_type( v ) }
+     case 178: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_tissue_model_type( v ) }
+     case 179: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_gas_status( v ) }
+     case 180: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_alert( v ) }
+     case 181: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_alarm_type( v ) }
+     case 182: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_backlight_mode( v ) }
+     case 183: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sleep_level( v ) }
+     case 184: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_spo2_measurement_type( v ) }
+     case 185: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_ccr_setpoint_switch_mode( v ) }
+     case 186: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_gas_mode( v ) }
+     case 187: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_projectile_type( v ) }
+     case 188: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_string_from_favero_product( v ) }
+     case 189: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_split_type( v ) }
+     case 190: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_climb_pro_event( v ) }
+     case 191: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_gas_consumption_rate_type( v ) }
+     case 192: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_climb_grading_scale( v ) }
+     case 193: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_yds_grading_scale( v ) }
+     case 194: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_uiaa_grading_scale( v ) }
+     case 195: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_french_grading_scale( v ) }
+     case 196: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_british_adjectival_grading_scale( v ) }
+     case 197: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_british_technical_grading_scale( v ) }
+     case 198: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_ewbank_grading_scale( v ) }
+     case 199: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_brazilian_grading_scale( v ) }
+     case 200: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_saxon_grading_scale( v ) }
+     case 201: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_vermin_grading_scale( v ) }
+     case 202: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_font_grading_scale( v ) }
+     case 203: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dankyu_grading_scale( v ) }
+     case 204: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_split_status( v ) }
+     case 205: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_tap_sensitivity( v ) }
+     case 206: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_radar_threat_level_type( v ) }
+     case 207: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sleep_disruption_severity( v ) }
+     case 208: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_nap_period_feedback( v ) }
+     case 209: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_nap_source( v ) }
+     case 210: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sonar_packet_id( v ) }
+     case 211: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sonar_heading( v ) }
+     case 212: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sonar_message_type( v ) }
+     case 213: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_sonar_message_source( v ) }
+     case 214: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_max_met_speed_source( v ) }
+     case 215: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_max_met_heart_rate_source( v ) }
+     case 216: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_hrv_status( v ) }
+     case 217: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_no_fly_time_mode( v ) }
+     case 218: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_dive_section_type( v ) }
+     case 219: if let v = FIT_ENUM(exactly: val) { return rzfit_swift_string_from_apnea_discipline( v ) }
     default: break
   }
   // unknown type, or value out of range for the type
@@ -1284,6 +1391,7 @@ public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
     case "power_zone": return 9;
     case "met_zone": return 10;
     case "sport": return 12;
+    case "training_settings": return 13;
     case "goal": return 15;
     case "session": return 18;
     case "lap": return 19;
@@ -1313,6 +1421,7 @@ public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
     case "ant_channel_id": return 82;
     case "length": return 101;
     case "monitoring_info": return 103;
+    case "battery": return 104;
     case "pad": return 105;
     case "slave_device": return 106;
     case "connectivity": return 127;
@@ -1381,6 +1490,9 @@ public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
     case "tank_update": return 319;
     case "tank_summary": return 323;
     case "sleep_assessment": return 346;
+    case "tsb_sonar_message_event": return 364;
+    case "tsb_settings": return 365;
+    case "tsb_diver_config": return 366;
     case "hrv_status_summary": return 370;
     case "hrv_value": return 371;
     case "raw_bbi": return 372;
@@ -1392,6 +1504,9 @@ public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
     case "dive_apnea_alarm": return 393;
     case "skin_temp_overnight": return 398;
     case "hsa_wrist_temperature_data": return 409;
+    case "nap_event": return 412;
+    case "sleep_disruption_severity_period": return 470;
+    case "sleep_disruption_overnight_severity": return 471;
     case "mfg_range_min": return 0xFF00;
     case "mfg_range_max": return 0xFFFE;
    default: return FIT_UINT16_INVALID;
@@ -1413,6 +1528,7 @@ public func rzfit_swift_string_from_mesg_num(_ input : FIT_UINT16) -> String
     case 9: return "power_zone"
     case 10: return "met_zone"
     case 12: return "sport"
+    case 13: return "training_settings"
     case 15: return "goal"
     case 18: return "session"
     case 19: return "lap"
@@ -1442,6 +1558,7 @@ public func rzfit_swift_string_from_mesg_num(_ input : FIT_UINT16) -> String
     case 82: return "ant_channel_id"
     case 101: return "length"
     case 103: return "monitoring_info"
+    case 104: return "battery"
     case 105: return "pad"
     case 106: return "slave_device"
     case 127: return "connectivity"
@@ -1510,6 +1627,9 @@ public func rzfit_swift_string_from_mesg_num(_ input : FIT_UINT16) -> String
     case 319: return "tank_update"
     case 323: return "tank_summary"
     case 346: return "sleep_assessment"
+    case 364: return "tsb_sonar_message_event"
+    case 365: return "tsb_settings"
+    case 366: return "tsb_diver_config"
     case 370: return "hrv_status_summary"
     case 371: return "hrv_value"
     case 372: return "raw_bbi"
@@ -1521,6 +1641,9 @@ public func rzfit_swift_string_from_mesg_num(_ input : FIT_UINT16) -> String
     case 393: return "dive_apnea_alarm"
     case 398: return "skin_temp_overnight"
     case 409: return "hsa_wrist_temperature_data"
+    case 412: return "nap_event"
+    case 470: return "sleep_disruption_severity_period"
+    case 471: return "sleep_disruption_overnight_severity"
     case 0xFF00: return "mfg_range_min"
     case 0xFFFE: return "mfg_range_max"
     default: return "mesg_num_\(input)"
@@ -1545,6 +1668,7 @@ public extension FitMessageType {
   static let power_zone : FitMessageType = 9
   static let met_zone : FitMessageType = 10
   static let sport : FitMessageType = 12
+  static let training_settings : FitMessageType = 13
   static let goal : FitMessageType = 15
   static let session : FitMessageType = 18
   static let lap : FitMessageType = 19
@@ -1574,6 +1698,7 @@ public extension FitMessageType {
   static let ant_channel_id : FitMessageType = 82
   static let length : FitMessageType = 101
   static let monitoring_info : FitMessageType = 103
+  static let battery : FitMessageType = 104
   static let pad : FitMessageType = 105
   static let slave_device : FitMessageType = 106
   static let connectivity : FitMessageType = 127
@@ -1642,6 +1767,9 @@ public extension FitMessageType {
   static let tank_update : FitMessageType = 319
   static let tank_summary : FitMessageType = 323
   static let sleep_assessment : FitMessageType = 346
+  static let tsb_sonar_message_event : FitMessageType = 364
+  static let tsb_settings : FitMessageType = 365
+  static let tsb_diver_config : FitMessageType = 366
   static let hrv_status_summary : FitMessageType = 370
   static let hrv_value : FitMessageType = 371
   static let raw_bbi : FitMessageType = 372
@@ -1653,6 +1781,9 @@ public extension FitMessageType {
   static let dive_apnea_alarm : FitMessageType = 393
   static let skin_temp_overnight : FitMessageType = 398
   static let hsa_wrist_temperature_data : FitMessageType = 409
+  static let nap_event : FitMessageType = 412
+  static let sleep_disruption_severity_period : FitMessageType = 470
+  static let sleep_disruption_overnight_severity : FitMessageType = 471
   static let mfg_range_min : FitMessageType = 0xFF00
   static let mfg_range_max : FitMessageType = 0xFFFE
 }
@@ -1680,6 +1811,8 @@ fileprivate func rzfit_swift_string_from_file(_ input : FIT_ENUM) -> String
     case 34: return "segment"
     case 35: return "segment_list"
     case 40: return "exd_configuration"
+    case 66: return "tsb_sonar_events"
+    case 67: return "tsb_diver_config"
     case 0xF7: return "mfg_range_min"
     case 0xFE: return "mfg_range_max"
     default: return "file_\(input)"
@@ -2135,12 +2268,18 @@ fileprivate func rzfit_swift_string_from_sport(_ input : FIT_ENUM) -> String
     case 48: return "floor_climbing"
     case 49: return "baseball"
     case 53: return "diving"
+    case 56: return "shooting"
+    case 58: return "winter_sport"
+    case 59: return "grinding"
     case 62: return "hiit"
+    case 63: return "video_gaming"
     case 64: return "racket"
     case 65: return "wheelchair_push_walk"
     case 66: return "wheelchair_push_run"
     case 67: return "meditation"
+    case 68: return "para_sport"
     case 69: return "disc_golf"
+    case 70: return "team_sport"
     case 71: return "cricket"
     case 72: return "rugby"
     case 73: return "hockey"
@@ -2148,10 +2287,17 @@ fileprivate func rzfit_swift_string_from_sport(_ input : FIT_ENUM) -> String
     case 75: return "volleyball"
     case 76: return "water_tubing"
     case 77: return "wakesurfing"
+    case 78: return "water_sport"
+    case 79: return "archery"
     case 80: return "mixed_martial_arts"
+    case 81: return "motor_sports"
     case 82: return "snorkeling"
     case 83: return "dance"
     case 84: return "jump_rope"
+    case 85: return "pool_apnea"
+    case 86: return "mobility"
+    case 87: return "geocaching"
+    case 88: return "canoeing"
     case 254: return "all"
     default: return "sport_\(input)"
   }
@@ -2319,23 +2465,40 @@ fileprivate func rzfit_swift_string_from_sub_sport(_ input : FIT_ENUM) -> String
     case 58: return "virtual_activity"
     case 59: return "obstacle"
     case 62: return "breathing"
+    case 63: return "ccr_diving"
     case 65: return "sail_race"
+    case 66: return "expedition"
     case 67: return "ultra"
     case 68: return "indoor_climbing"
     case 69: return "bouldering"
     case 70: return "hiit"
+    case 71: return "indoor_grinding"
+    case 72: return "hunting_with_dogs"
     case 73: return "amrap"
     case 74: return "emom"
     case 75: return "tabata"
+    case 77: return "esport"
+    case 78: return "triathlon"
+    case 79: return "duathlon"
+    case 80: return "brick"
+    case 81: return "swim_run"
+    case 82: return "adventure_race"
+    case 83: return "trucker_workout"
     case 84: return "pickleball"
     case 85: return "padel"
     case 86: return "indoor_wheelchair_walk"
     case 87: return "indoor_wheelchair_run"
     case 88: return "indoor_hand_cycling"
+    case 90: return "field"
+    case 91: return "ice"
+    case 92: return "ultimate"
+    case 93: return "platform"
     case 94: return "squash"
     case 95: return "badminton"
     case 96: return "racquetball"
     case 97: return "table_tennis"
+    case 98: return "overland"
+    case 99: return "trolling_motor"
     case 110: return "fly_canopy"
     case 111: return "fly_paraglide"
     case 112: return "fly_paramotor"
@@ -2346,6 +2509,13 @@ fileprivate func rzfit_swift_string_from_sub_sport(_ input : FIT_ENUM) -> String
     case 117: return "fly_wx"
     case 118: return "fly_vfr"
     case 119: return "fly_ifr"
+    case 121: return "dynamic_apnea"
+    case 123: return "enduro"
+    case 124: return "rucking"
+    case 125: return "rally"
+    case 126: return "pool_triathlon"
+    case 127: return "e_bike_enduro"
+    case 147: return "station"
     case 254: return "all"
     default: return "sub_sport_\(input)"
   }
@@ -2937,6 +3107,7 @@ fileprivate func rzfit_swift_string_from_manufacturer(_ input : FIT_UINT16) -> S
     case 150: return "myzone"
     case 151: return "abawo"
     case 152: return "bafang"
+    case 153: return "luhong_technology"
     case 255: return "development"
     case 257: return "healthandlife"
     case 258: return "lezyne"
@@ -3014,6 +3185,30 @@ fileprivate func rzfit_swift_string_from_manufacturer(_ input : FIT_UINT16) -> S
     case 330: return "eo_swimbetter"
     case 331: return "mywhoosh"
     case 332: return "ravemen"
+    case 333: return "tektro_racing_products"
+    case 334: return "darad_innovation_corporation"
+    case 335: return "cycloptim"
+    case 337: return "runna"
+    case 339: return "zepp"
+    case 340: return "peloton"
+    case 341: return "carv"
+    case 342: return "tissot"
+    case 345: return "real_velo"
+    case 346: return "wetech"
+    case 347: return "jespr"
+    case 348: return "huawei"
+    case 349: return "gotoes"
+    case 350: return "cadence_app"
+    case 351: return "una_watch"
+    case 352: return "tymewear"
+    case 353: return "exposure_lights"
+    case 354: return "forto_cycling"
+    case 356: return "fair_weather_athletics"
+    case 357: return "hatch_factory"
+    case 358: return "torqano"
+    case 359: return "rockbros"
+    case 361: return "purple_dog_custom"
+    case 362: return "nua"
     case 5759: return "actigraphcorp"
     default: return "manufacturer_\(input)"
   }
@@ -3039,6 +3234,8 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 15: return "gen3_bsm_single_byte_product_id"
     case 16: return "gen3_bcm_single_byte_product_id"
     case 22: return "hrm_fit_single_byte_product_id"
+    case 23: return "hrm_200_single_byte_product_id"
+    case 24: return "hrm_600_single_byte_product_id"
     case 255: return "OHR"
     case 473: return "fr301_china"
     case 474: return "fr301_japan"
@@ -3261,6 +3458,8 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 3028: return "gpsmap66"
     case 3049: return "approach_s10"
     case 3066: return "vivoactive3m_l"
+    case 3076: return "fr245"
+    case 3077: return "fr245_music"
     case 3085: return "approach_g80"
     case 3092: return "edge_130_asia"
     case 3095: return "edge_1030_bontrager"
@@ -3291,6 +3490,7 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 3250: return "marq_expedition"
     case 3251: return "marq_athlete"
     case 3258: return "descent_mk2"
+    case 3282: return "fr45"
     case 3284: return "gpsmap66i"
     case 3287: return "fenix6S_sport"
     case 3288: return "fenix6S"
@@ -3340,6 +3540,8 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 3570: return "edge_1030_plus"
     case 3578: return "rally_200"
     case 3589: return "fr745"
+    case 3596: return "venusq_music"
+    case 3599: return "venusq_music_v2"
     case 3600: return "venusq"
     case 3615: return "lily"
     case 3624: return "marq_adventurer"
@@ -3367,6 +3569,7 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 3865: return "gnss"
     case 3869: return "fr55"
     case 3888: return "instinct_2"
+    case 3889: return "instinct_2s"
     case 3905: return "fenix7s"
     case 3906: return "fenix7"
     case 3907: return "fenix7x"
@@ -3446,13 +3649,64 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 4446: return "hrm_fit"
     case 4472: return "marq_gen2_commander"
     case 4477: return "lily_athlete"
+    case 4525: return "rally_x10"
     case 4532: return "fenix8_solar"
     case 4533: return "fenix8_solar_large"
     case 4534: return "fenix8_small"
     case 4536: return "fenix8"
     case 4556: return "d2_mach1_pro"
+    case 4565: return "fr970"
+    case 4570: return "fr570_large"
+    case 4574: return "fr570_small"
     case 4575: return "enduro3"
+    case 4583: return "instinctE_40mm"
+    case 4584: return "instinctE_45mm"
+    case 4585: return "instinct3_solar_45mm"
+    case 4586: return "instinct3_amoled_45mm"
+    case 4587: return "instinct3_amoled_50mm"
+    case 4588: return "descent_g2"
+    case 4595: return "fenix7_pro_solar_no_wifi"
+    case 4603: return "venu_x1"
+    case 4606: return "hrm_200"
+    case 4607: return "hrm_600"
+    case 4625: return "vivoactive6"
+    case 4631: return "fenix8_pro"
+    case 4633: return "edge_550"
+    case 4634: return "edge_850"
+    case 4643: return "venu4"
+    case 4644: return "venu4s"
+    case 4647: return "approachS44"
+    case 4655: return "edge_mtb"
+    case 4656: return "approachS50"
     case 4666: return "fenix_e"
+    case 4745: return "bounce2"
+    case 4759: return "instinct3_solar_50mm"
+    case 4775: return "tactix8_amoled"
+    case 4776: return "tactix8_solar"
+    case 4814: return "fr170_music"
+    case 4815: return "fr170"
+    case 4825: return "approach_j1"
+    case 4874: return "approach_s72_43mm"
+    case 4875: return "approach_s72_47mm"
+    case 4879: return "d2_mach2"
+    case 4916: return "fr70_2026"
+    case 4952: return "fenix9_pro_43mm"
+    case 4953: return "fenix9_pro_47mm"
+    case 4954: return "fenix9_pro_51mm"
+    case 4955: return "fenix9_pro_solar_47mm"
+    case 4956: return "fenix9_pro_solar_51mm"
+    case 5133: return "fenix9_43mm"
+    case 5134: return "fenix9"
+    case 4962: return "edge_1060"
+    case 4678: return "instinct_crossover_amoled"
+    case 4970: return "edge_explore3"
+    case 4972: return "edge_explore3_plus"
+    case 4944: return "d2_air_x15"
+    case 5000: return "marq3"
+    case 5019: return "cirqa_smart_band"
+    case 5026: return "descent_x10"
+    case 5056: return "d2_mach2_pro"
+    case 5169: return "enduro4"
     case 10007: return "sdm4"
     case 10014: return "edge_remote"
     case 20533: return "tacx_training_app_win"
@@ -3462,6 +3716,11 @@ fileprivate func rzfit_swift_string_from_garmin_product(_ input : FIT_UINT16) ->
     case 30045: return "tacx_training_app_android"
     case 30046: return "tacx_training_app_ios"
     case 30047: return "tacx_training_app_legacy"
+    case 30059: return "training_peaks_virtual_ios"
+    case 30060: return "training_peaks_virtual_android"
+    case 30061: return "training_peaks_virtual_windows"
+    case 30062: return "training_peaks_virtual_mac_os"
+    case 30063: return "training_peaks_virtual_apple_tv"
     case 65531: return "connectiq_simulator"
     case 65532: return "android_antplus_plugin"
     case 65534: return "connect"
@@ -3644,6 +3903,8 @@ fileprivate func rzfit_swift_string_from_swim_stroke(_ input : FIT_ENUM) -> Stri
     case 4: return "drill"
     case 5: return "mixed"
     case 6: return "im"
+    case 7: return "im_by_round"
+    case 8: return "rimo"
     default: return "swim_stroke_\(input)"
   }
 }
@@ -3659,6 +3920,7 @@ fileprivate func rzfit_swift_string_from_activity_type(_ input : FIT_ENUM) -> St
     case 5: return "swimming"
     case 6: return "walking"
     case 8: return "sedentary"
+    case 13: return "wheelchair_pushing"
     case 254: return "all"
     default: return "activity_type_\(input)"
   }
@@ -4718,6 +4980,25 @@ fileprivate func rzfit_swift_string_from_exercise_category(_ input : FIT_UINT16)
     case 30: return "triceps_extension"
     case 31: return "warm_up"
     case 32: return "run"
+    case 33: return "bike"
+    case 34: return "cardio_sensors"
+    case 35: return "move"
+    case 36: return "pose"
+    case 37: return "banded_exercises"
+    case 38: return "battle_rope"
+    case 39: return "elliptical"
+    case 40: return "floor_climb"
+    case 41: return "indoor_bike"
+    case 42: return "indoor_row"
+    case 43: return "ladder"
+    case 44: return "sandbag"
+    case 45: return "sled"
+    case 46: return "sledge_hammer"
+    case 47: return "stair_stepper"
+    case 49: return "suspension"
+    case 50: return "tire"
+    case 52: return "run_indoor"
+    case 53: return "bike_outdoor"
     case 65534: return "unknown"
     default: return "exercise_category_\(input)"
   }
@@ -4810,6 +5091,27 @@ fileprivate func rzfit_swift_string_from_cardio_exercise_name(_ input : FIT_UINT
     case 19: return "weighted_squat_jacks"
     case 20: return "triple_under"
     case 21: return "weighted_triple_under"
+    case 22: return "elliptical"
+    case 23: return "spinning"
+    case 24: return "pole_paddle_forward_wheelchair"
+    case 25: return "pole_paddle_backward_wheelchair"
+    case 26: return "pole_handcycle_forward_wheelchair"
+    case 27: return "pole_handcycle_backward_wheelchair"
+    case 28: return "pole_rainbow_wheelchair"
+    case 29: return "double_punch_forward_wheelchair"
+    case 30: return "double_punch_down_wheelchair"
+    case 31: return "double_punch_sideways_wheelchair"
+    case 32: return "double_punch_up_wheelchair"
+    case 33: return "sit_ski_wheelchair"
+    case 34: return "sitting_jacks_wheelchair"
+    case 35: return "punch_forward_wheelchair"
+    case 36: return "punch_down_wheelchair"
+    case 37: return "punch_sideways_wheelchair"
+    case 38: return "punch_up_wheelchair"
+    case 39: return "punch_bag_wheelchair"
+    case 40: return "pole_dd_ff_uu_wheelchair"
+    case 41: return "butterfly_arms_wheelchair"
+    case 42: return "punch"
     default: return "cardio_exercise_name_\(input)"
   }
 }
@@ -4822,6 +5124,10 @@ fileprivate func rzfit_swift_string_from_carry_exercise_name(_ input : FIT_UINT1
     case 2: return "farmers_walk_on_toes"
     case 3: return "hex_dumbbell_hold"
     case 4: return "overhead_carry"
+    case 5: return "dumbbell_waiter_carry"
+    case 6: return "farmers_carry_walk_lunge"
+    case 7: return "farmers_carry"
+    case 8: return "farmers_carry_on_toes"
     default: return "carry_exercise_name_\(input)"
   }
 }
@@ -4932,6 +5238,27 @@ fileprivate func rzfit_swift_string_from_core_exercise_name(_ input : FIT_UINT16
     case 70: return "swimming"
     case 71: return "teaser"
     case 72: return "the_hundred"
+    case 73: return "bicep_curl_with_leg_extension_with_weights"
+    case 75: return "hanging_l_sit"
+    case 77: return "lower_lift_with_weights"
+    case 79: return "ring_l_sit"
+    case 80: return "rowing_1_with_weights"
+    case 81: return "rowing_2_with_weights"
+    case 82: return "scissors_with_weights"
+    case 83: return "single_leg_stretch_with_weights"
+    case 84: return "toes_to_elbows"
+    case 85: return "weighted_criss_cross"
+    case 86: return "weighted_double_leg_stretch"
+    case 87: return "weighted_the_hundred"
+    case 88: return "l_sit"
+    case 89: return "turkish_get_up"
+    case 90: return "weighted_ring_l_sit"
+    case 91: return "weighted_hanging_l_sit"
+    case 92: return "weighted_l_sit"
+    case 93: return "side_bend_low_wheelchair"
+    case 94: return "side_bend_mid_wheelchair"
+    case 95: return "side_bend_high_wheelchair"
+    case 96: return "seated_side_bend"
     default: return "core_exercise_name_\(input)"
   }
 }
@@ -5024,6 +5351,7 @@ fileprivate func rzfit_swift_string_from_crunch_exercise_name(_ input : FIT_UINT
     case 82: return "weighted_toes_to_bar"
     case 83: return "crunch"
     case 84: return "straight_leg_crunch_with_ball"
+    case 86: return "leg_climb_crunch"
     default: return "crunch_exercise_name_\(input)"
   }
 }
@@ -5075,6 +5403,13 @@ fileprivate func rzfit_swift_string_from_curl_exercise_name(_ input : FIT_UINT16
     case 41: return "swiss_ball_ez_bar_preacher_curl"
     case 42: return "twisting_standing_dumbbell_biceps_curl"
     case 43: return "wide_grip_ez_bar_biceps_curl"
+    case 44: return "one_arm_concentration_curl"
+    case 45: return "standing_zottman_biceps_curl"
+    case 46: return "dumbbell_biceps_curl"
+    case 47: return "drag_curl_wheelchair"
+    case 48: return "dumbbell_biceps_curl_wheelchair"
+    case 49: return "bottle_curl"
+    case 50: return "seated_bottle_curl"
     default: return "curl_exercise_name_\(input)"
   }
 }
@@ -5101,6 +5436,11 @@ fileprivate func rzfit_swift_string_from_deadlift_exercise_name(_ input : FIT_UI
     case 16: return "sumo_deadlift_high_pull"
     case 17: return "trap_bar_deadlift"
     case 18: return "wide_grip_barbell_deadlift"
+    case 20: return "kettlebell_deadlift"
+    case 21: return "kettlebell_sumo_deadlift"
+    case 23: return "romanian_deadlift"
+    case 24: return "single_leg_romanian_deadlift_circuit"
+    case 25: return "straight_leg_deadlift"
     default: return "deadlift_exercise_name_\(input)"
   }
 }
@@ -5118,6 +5458,9 @@ fileprivate func rzfit_swift_string_from_flye_exercise_name(_ input : FIT_UINT16
     case 7: return "swiss_ball_dumbbell_flye"
     case 8: return "arm_rotations"
     case 9: return "hug_a_tree"
+    case 10: return "face_down_incline_reverse_flye"
+    case 11: return "incline_reverse_flye"
+    case 12: return "rear_delt_fly_wheelchair"
     default: return "flye_exercise_name_\(input)"
   }
 }
@@ -5216,6 +5559,7 @@ fileprivate func rzfit_swift_string_from_hip_stability_exercise_name(_ input : F
     case 31: return "weighted_standing_rear_leg_raise"
     case 32: return "supine_hip_internal_rotation"
     case 33: return "weighted_supine_hip_internal_rotation"
+    case 34: return "lying_abduction_stretch"
     default: return "hip_stability_exercise_name_\(input)"
   }
 }
@@ -5226,6 +5570,7 @@ fileprivate func rzfit_swift_string_from_hip_swing_exercise_name(_ input : FIT_U
     case 0: return "single_arm_kettlebell_swing"
     case 1: return "single_arm_dumbbell_swing"
     case 2: return "step_out_swing"
+    case 3: return "one_arm_swing"
     default: return "hip_swing_exercise_name_\(input)"
   }
 }
@@ -5314,6 +5659,13 @@ fileprivate func rzfit_swift_string_from_lateral_raise_exercise_name(_ input : F
     case 31: return "weighted_wall_slide"
     case 32: return "arm_circles"
     case 33: return "shaving_the_head"
+    case 34: return "dumbbell_lateral_raise"
+    case 36: return "ring_dip_kipping"
+    case 37: return "wall_walk"
+    case 38: return "dumbbell_front_raise_wheelchair"
+    case 39: return "dumbbell_lateral_raise_wheelchair"
+    case 40: return "pole_double_arm_overhead_and_forward_wheelchair"
+    case 41: return "pole_straight_arm_overhead_wheelchair"
     default: return "lateral_raise_exercise_name_\(input)"
   }
 }
@@ -5333,6 +5685,8 @@ fileprivate func rzfit_swift_string_from_leg_curl_exercise_name(_ input : FIT_UI
     case 9: return "staggered_stance_good_morning"
     case 10: return "swiss_ball_hip_raise_and_leg_curl"
     case 11: return "zercher_good_morning"
+    case 12: return "band_good_morning"
+    case 13: return "bar_good_morning"
     default: return "leg_curl_exercise_name_\(input)"
   }
 }
@@ -5450,6 +5804,16 @@ fileprivate func rzfit_swift_string_from_lunge_exercise_name(_ input : FIT_UINT1
     case 78: return "walking_lunge"
     case 79: return "weighted_walking_lunge"
     case 80: return "wide_grip_overhead_barbell_split_squat"
+    case 81: return "alternating_dumbbell_lunge"
+    case 82: return "dumbbell_reverse_lunge"
+    case 83: return "overhead_dumbbell_lunge"
+    case 84: return "scissor_power_switch"
+    case 85: return "dumbbell_overhead_walking_lunge"
+    case 86: return "curtsy_lunge"
+    case 87: return "weighted_curtsy_lunge"
+    case 88: return "weighted_shifting_side_lunge"
+    case 89: return "weighted_side_lunge_and_press"
+    case 90: return "weighted_side_lunge_jump_off"
     default: return "lunge_exercise_name_\(input)"
   }
 }
@@ -5478,6 +5842,14 @@ fileprivate func rzfit_swift_string_from_olympic_lift_exercise_name(_ input : FI
     case 18: return "single_arm_kettlebell_snatch"
     case 19: return "split_jerk"
     case 20: return "squat_clean_and_jerk"
+    case 21: return "dumbbell_hang_snatch"
+    case 22: return "dumbbell_power_clean_and_jerk"
+    case 23: return "dumbbell_power_clean_and_push_press"
+    case 24: return "dumbbell_power_clean_and_strict_press"
+    case 25: return "dumbbell_snatch"
+    case 26: return "medicine_ball_clean"
+    case 27: return "clean_and_press"
+    case 28: return "snatch"
     default: return "olympic_lift_exercise_name_\(input)"
   }
 }
@@ -5620,6 +5992,7 @@ fileprivate func rzfit_swift_string_from_plank_exercise_name(_ input : FIT_UINT1
     case 132: return "plank_with_arm_variations"
     case 133: return "plank_with_leg_lift"
     case 134: return "reverse_plank_with_leg_pull"
+    case 135: return "ring_plank_sprawls"
     default: return "plank_exercise_name_\(input)"
   }
 }
@@ -5660,6 +6033,11 @@ fileprivate func rzfit_swift_string_from_plyo_exercise_name(_ input : FIT_UINT16
     case 30: return "weighted_squat_jump_onto_box"
     case 31: return "squat_jumps_in_and_out"
     case 32: return "weighted_squat_jumps_in_and_out"
+    case 33: return "box_jump"
+    case 34: return "box_jump_overs"
+    case 35: return "box_jump_overs_over_the_box"
+    case 36: return "star_jump_squats"
+    case 37: return "jump_squat"
     default: return "plyo_exercise_name_\(input)"
   }
 }
@@ -5706,6 +6084,13 @@ fileprivate func rzfit_swift_string_from_pull_up_exercise_name(_ input : FIT_UIN
     case 36: return "suspended_chin_up"
     case 37: return "weighted_suspended_chin_up"
     case 38: return "pull_up"
+    case 39: return "chin_up"
+    case 40: return "neutral_grip_chin_up"
+    case 41: return "weighted_chin_up"
+    case 42: return "band_assisted_pull_up"
+    case 43: return "neutral_grip_pull_up"
+    case 44: return "weighted_neutral_grip_chin_up"
+    case 45: return "weighted_neutral_grip_pull_up"
     default: return "pull_up_exercise_name_\(input)"
   }
 }
@@ -5792,6 +6177,18 @@ fileprivate func rzfit_swift_string_from_push_up_exercise_name(_ input : FIT_UIN
     case 76: return "weighted_ring_push_up"
     case 77: return "push_up"
     case 78: return "pilates_pushup"
+    case 79: return "dynamic_push_up"
+    case 80: return "kipping_handstand_push_up"
+    case 81: return "shoulder_tapping_push_up"
+    case 82: return "biceps_push_up"
+    case 83: return "hindu_push_up"
+    case 84: return "pike_push_up"
+    case 85: return "wide_grip_push_up"
+    case 86: return "weighted_biceps_push_up"
+    case 87: return "weighted_hindu_push_up"
+    case 88: return "weighted_pike_push_up"
+    case 89: return "kipping_parallette_handstand_push_up"
+    case 90: return "wall_push_up"
     default: return "push_up_exercise_name_\(input)"
   }
 }
@@ -5833,6 +6230,25 @@ fileprivate func rzfit_swift_string_from_row_exercise_name(_ input : FIT_UINT16)
     case 31: return "underhand_grip_cable_row"
     case 32: return "v_grip_cable_row"
     case 33: return "wide_grip_seated_cable_row"
+    case 34: return "alternating_dumbbell_row"
+    case 35: return "inverted_row"
+    case 36: return "row"
+    case 37: return "weighted_row"
+    case 38: return "indoor_row"
+    case 39: return "banded_face_pulls"
+    case 40: return "chest_supported_dumbbell_row"
+    case 41: return "decline_ring_row"
+    case 42: return "elevated_ring_row"
+    case 43: return "rdl_bent_over_row_with_barbell_dumbbell"
+    case 44: return "ring_row"
+    case 45: return "barbell_row"
+    case 46: return "bent_over_row_with_barbell"
+    case 47: return "bent_over_row_with_dumbell"
+    case 48: return "seated_underhand_grip_cable_row"
+    case 49: return "trx_inverted_row"
+    case 50: return "weighted_inverted_row"
+    case 51: return "weighted_trx_inverted_row"
+    case 52: return "dumbbell_row_wheelchair"
     default: return "row_exercise_name_\(input)"
   }
 }
@@ -5864,6 +6280,13 @@ fileprivate func rzfit_swift_string_from_shoulder_press_exercise_name(_ input : 
     case 21: return "split_stance_hammer_curl_to_press"
     case 22: return "swiss_ball_dumbbell_shoulder_press"
     case 23: return "weight_plate_front_raise"
+    case 24: return "dumbbell_shoulder_press"
+    case 25: return "military_press"
+    case 27: return "strict_press"
+    case 28: return "dumbbell_front_raise"
+    case 29: return "dumbbell_curl_to_overhead_press_wheelchair"
+    case 30: return "arnold_press_wheelchair"
+    case 31: return "overhead_dumbbell_press_wheelchair"
     default: return "shoulder_press_exercise_name_\(input)"
   }
 }
@@ -5904,6 +6327,9 @@ fileprivate func rzfit_swift_string_from_shoulder_stability_exercise_name(_ inpu
     case 30: return "weighted_swiss_ball_w_raise"
     case 31: return "swiss_ball_y_raise"
     case 32: return "weighted_swiss_ball_y_raise"
+    case 33: return "cable_internal_rotation"
+    case 34: return "lying_internal_rotation"
+    case 35: return "seated_dumbbell_internal_rotation"
     default: return "shoulder_stability_exercise_name_\(input)"
   }
 }
@@ -5928,6 +6354,14 @@ fileprivate func rzfit_swift_string_from_shrug_exercise_name(_ input : FIT_UINT1
     case 14: return "serratus_shrug"
     case 15: return "weighted_serratus_shrug"
     case 16: return "wide_grip_jump_shrug"
+    case 17: return "wide_grip_barbell_shrug"
+    case 18: return "behind_the_back_shrug"
+    case 19: return "dumbbell_shrug_wheelchair"
+    case 20: return "shrug_wheelchair"
+    case 21: return "shrug_arm_down_wheelchair"
+    case 22: return "shrug_arm_mid_wheelchair"
+    case 23: return "shrug_arm_up_wheelchair"
+    case 24: return "upright_row"
     default: return "shrug_exercise_name_\(input)"
   }
 }
@@ -5973,6 +6407,9 @@ fileprivate func rzfit_swift_string_from_sit_up_exercise_name(_ input : FIT_UINT
     case 35: return "x_abs"
     case 36: return "weighted_x_abs"
     case 37: return "sit_up"
+    case 38: return "ghd_sit_ups"
+    case 39: return "sit_up_turkish_get_up"
+    case 40: return "russian_twist_on_swiss_ball"
     default: return "sit_up_exercise_name_\(input)"
   }
 }
@@ -6072,6 +6509,15 @@ fileprivate func rzfit_swift_string_from_squat_exercise_name(_ input : FIT_UINT1
     case 89: return "squat_jumps_in_n_out"
     case 90: return "pilates_plie_squats_parallel_turned_out_flat_and_heels"
     case 91: return "releve_straight_leg_and_knee_bent_with_one_leg_variation"
+    case 92: return "alternating_box_dumbbell_step_ups"
+    case 93: return "dumbbell_overhead_squat_single_arm"
+    case 94: return "dumbbell_squat_snatch"
+    case 95: return "medicine_ball_squat"
+    case 97: return "wall_ball_squat_and_press"
+    case 98: return "squat_american_swing"
+    case 100: return "air_squat"
+    case 101: return "dumbbell_thrusters"
+    case 102: return "overhead_barbell_squat"
     default: return "squat_exercise_name_\(input)"
   }
 }
@@ -6092,7 +6538,229 @@ fileprivate func rzfit_swift_string_from_total_body_exercise_name(_ input : FIT_
     case 10: return "weighted_squat_plank_push_up"
     case 11: return "standing_t_rotation_balance"
     case 12: return "weighted_standing_t_rotation_balance"
+    case 13: return "barbell_burpee"
+    case 15: return "burpee_box_jump_over_yes_literally_jumping_over_the_box"
+    case 16: return "burpee_box_jump_step_up_over"
+    case 17: return "lateral_barbell_burpee"
+    case 18: return "total_body_burpee_over_bar"
+    case 19: return "burpee_box_jump_over"
+    case 20: return "burpee_wheelchair"
     default: return "total_body_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_move_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "arch_and_curl"
+    case 1: return "arm_circles_with_ball_band_and_weight"
+    case 2: return "arm_stretch"
+    case 3: return "back_massage"
+    case 4: return "belly_breathing"
+    case 5: return "bridge_with_ball"
+    case 6: return "diamond_leg_crunch"
+    case 7: return "diamond_leg_lift"
+    case 8: return "eight_point_shoulder_opener"
+    case 9: return "foot_rolling"
+    case 10: return "footwork"
+    case 11: return "footwork_on_disc"
+    case 12: return "forward_fold"
+    case 13: return "frog_with_band"
+    case 14: return "half_roll_up"
+    case 15: return "hamstring_curl"
+    case 16: return "hamstring_stretch"
+    case 17: return "hip_stretch"
+    case 18: return "hug_a_tree_with_ball_band_and_weight"
+    case 19: return "knee_circles"
+    case 20: return "knee_folds_on_disc"
+    case 21: return "lateral_flexion"
+    case 22: return "leg_stretch_with_band"
+    case 23: return "leg_stretch_with_leg_circles"
+    case 24: return "lower_lift_on_disc"
+    case 25: return "lunge_squat"
+    case 26: return "lunges_with_knee_lift"
+    case 27: return "mermaid_stretch"
+    case 28: return "neutral_pelvic_position"
+    case 29: return "pelvic_clocks_on_disc"
+    case 30: return "pilates_plie_squats_parallel_turned_out_flat_and_heels_with_chair"
+    case 31: return "piriformis_stretch"
+    case 32: return "plank_knee_crosses"
+    case 33: return "plank_knee_pulls"
+    case 34: return "plank_up_downs"
+    case 35: return "prayer_mudra"
+    case 36: return "psoas_lunge_stretch"
+    case 37: return "ribcage_breathing"
+    case 38: return "roll_down"
+    case 39: return "roll_up_with_weight_and_band"
+    case 40: return "saw"
+    case 41: return "scapular_stabilization"
+    case 42: return "scissors_on_disc"
+    case 43: return "seated_hip_stretchup"
+    case 44: return "seated_twist"
+    case 45: return "shaving_the_head_with_ball_band_and_weight"
+    case 46: return "spinal_twist"
+    case 47: return "spinal_twist_stretch"
+    case 48: return "spine_stretch_forward"
+    case 49: return "squat_open_arm_twist_pose"
+    case 50: return "squats_with_ball"
+    case 51: return "stand_and_hang"
+    case 52: return "standing_side_stretch"
+    case 53: return "standing_single_leg_forward_bend_with_it_band_opener"
+    case 54: return "straight_leg_crunch_with_leg_lift"
+    case 55: return "straight_leg_crunch_with_leg_lift_with_ball"
+    case 56: return "straight_leg_crunch_with_legs_crossed"
+    case 57: return "straight_leg_crunch_with_legs_crossed_with_ball"
+    case 58: return "straight_leg_diagonal_crunch"
+    case 59: return "straight_leg_diagonal_crunch_with_ball"
+    case 60: return "tailbone_curl"
+    case 61: return "throat_lock"
+    case 62: return "tick_tock_side_roll"
+    case 63: return "twist"
+    case 64: return "v_leg_crunches"
+    case 65: return "v_sit"
+    case 66: return "forward_fold_wheelchair"
+    case 67: return "forward_fold_plus_wheelchair"
+    case 68: return "arm_circles_low_forward_wheelchair"
+    case 69: return "arm_circles_mid_forward_wheelchair"
+    case 70: return "arm_circles_high_forward_wheelchair"
+    case 71: return "arm_circles_low_backward_wheelchair"
+    case 72: return "arm_circles_mid_backward_wheelchair"
+    case 73: return "arm_circles_high_backward_wheelchair"
+    case 74: return "core_twists_wheelchair"
+    case 75: return "arm_raise_wheelchair"
+    case 76: return "chest_expand_wheelchair"
+    case 77: return "arm_extend_wheelchair"
+    case 78: return "forward_bend_wheelchair"
+    case 79: return "toe_touch_wheelchair"
+    case 80: return "extended_toe_touch_wheelchair"
+    case 81: return "seated_arm_circles"
+    case 82: return "trunk_rotations"
+    case 83: return "seated_trunk_rotations"
+    case 84: return "toe_touch"
+    default: return "move_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_pose_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "all_fours"
+    case 1: return "ankle_to_knee"
+    case 2: return "baby_cobra"
+    case 3: return "boat"
+    case 4: return "bound_angle"
+    case 5: return "bound_seated_single_leg_forward_bend"
+    case 6: return "bow"
+    case 7: return "bowed_half_moon"
+    case 8: return "bridge"
+    case 9: return "cat"
+    case 10: return "chair"
+    case 11: return "childs"
+    case 12: return "corpse"
+    case 13: return "cow_face"
+    case 14: return "cow"
+    case 15: return "devotional_warrior"
+    case 16: return "dolphin_plank"
+    case 17: return "dolphin"
+    case 18: return "down_dog_knee_to_nose"
+    case 19: return "down_dog_split"
+    case 20: return "down_dog_split_open_hip_bent_knee"
+    case 21: return "downward_facing_dog"
+    case 22: return "eagle"
+    case 23: return "easy_seated"
+    case 24: return "extended_puppy"
+    case 25: return "extended_side_angle"
+    case 26: return "fish"
+    case 27: return "four_limbed_staff"
+    case 28: return "full_split"
+    case 29: return "gate"
+    case 30: return "half_chair_half_ankle_to_knee"
+    case 31: return "half_moon"
+    case 32: return "head_to_knee"
+    case 33: return "heron"
+    case 34: return "heros"
+    case 35: return "high_lunge"
+    case 36: return "knees_chest_chin"
+    case 37: return "lizard"
+    case 38: return "locust"
+    case 39: return "low_lunge"
+    case 40: return "low_lunge_twist"
+    case 41: return "low_lunge_with_knee_down"
+    case 42: return "mermaid"
+    case 43: return "mountain"
+    case 44: return "one_legged_downward_facing_pose_open_hip_bent_knee"
+    case 45: return "one_legged_pigeon"
+    case 46: return "peaceful_warrior"
+    case 47: return "plank"
+    case 48: return "plow"
+    case 49: return "reclined_hand_to_foot"
+    case 50: return "revolved_half_moon"
+    case 51: return "revolved_head_to_knee"
+    case 52: return "revolved_triangle"
+    case 53: return "runners_lunge"
+    case 54: return "seated_easy_side_bend"
+    case 55: return "seated_easy_twist"
+    case 56: return "seated_long_leg_forward_bend"
+    case 57: return "seated_wide_leg_forward_bend"
+    case 58: return "shoulder_stand"
+    case 59: return "side_boat"
+    case 60: return "side_plank"
+    case 61: return "sphinx"
+    case 62: return "squat_open_arm_twist"
+    case 63: return "squat_palm_press"
+    case 64: return "staff"
+    case 65: return "standing_arms_up"
+    case 66: return "standing_forward_bend_halfway_up"
+    case 67: return "standing_forward_bend"
+    case 68: return "standing_side_opener"
+    case 69: return "standing_single_leg_forward_bend"
+    case 70: return "standing_split"
+    case 71: return "standing_wide_leg_forward_bend"
+    case 72: return "standing_wide_leg_forward_bend_with_twist"
+    case 73: return "supine_spinal_twist"
+    case 74: return "table_top"
+    case 75: return "thread_the_needle"
+    case 76: return "thunderbolt"
+    case 77: return "thunderbolt_pose_both_sides_arm_stretch"
+    case 78: return "tree"
+    case 79: return "triangle"
+    case 80: return "up_dog"
+    case 81: return "upward_facing_plank"
+    case 82: return "warrior_one"
+    case 83: return "warrior_three"
+    case 84: return "warrior_two"
+    case 85: return "wheel"
+    case 86: return "wide_side_lunge"
+    case 87: return "deep_breathing_wheelchair"
+    case 88: return "deep_breathing_low_wheelchair"
+    case 89: return "deep_breathing_mid_wheelchair"
+    case 90: return "deep_breathing_high_wheelchair"
+    case 91: return "prayer_wheelchair"
+    case 92: return "overhead_prayer_wheelchair"
+    case 93: return "cactus_wheelchair"
+    case 94: return "breathing_punches_wheelchair"
+    case 95: return "breathing_punches_extended_wheelchair"
+    case 96: return "breathing_punches_overhead_wheelchair"
+    case 97: return "breathing_punches_overhead_and_down_wheelchair"
+    case 98: return "breathing_punches_side_wheelchair"
+    case 99: return "breathing_punches_extended_side_wheelchair"
+    case 100: return "breathing_punches_overhead_side_wheelchair"
+    case 101: return "breathing_punches_overhead_and_down_side_wheelchair"
+    case 102: return "left_hand_back_wheelchair"
+    case 103: return "triangle_wheelchair"
+    case 104: return "thread_the_needle_wheelchair"
+    case 105: return "neck_flexion_and_extension_wheelchair"
+    case 106: return "neck_lateral_flexion_wheelchair"
+    case 107: return "spine_flexion_and_extension_wheelchair"
+    case 108: return "spine_rotation_wheelchair"
+    case 109: return "spine_lateral_flexion_wheelchair"
+    case 110: return "alternative_skiing_wheelchair"
+    case 111: return "reach_forward_wheelchair"
+    case 112: return "warrior_wheelchair"
+    case 113: return "reverse_warrior_wheelchair"
+    case 114: return "downward_facing_dog_to_cobra"
+    case 115: return "seated_cat_cow"
+    default: return "pose_exercise_name_\(input)"
   }
 }
 
@@ -6140,6 +6808,10 @@ fileprivate func rzfit_swift_string_from_triceps_extension_exercise_name(_ input
     case 38: return "triceps_extension_on_floor"
     case 39: return "triceps_pressdown"
     case 40: return "weighted_dip"
+    case 41: return "alternating_dumbbell_lying_triceps_extension"
+    case 42: return "triceps_press"
+    case 43: return "dumbbell_kickback_wheelchair"
+    case 44: return "overhead_dumbbell_triceps_extension_wheelchair"
     default: return "triceps_extension_exercise_name_\(input)"
   }
 }
@@ -6178,6 +6850,66 @@ fileprivate func rzfit_swift_string_from_warm_up_exercise_name(_ input : FIT_UIN
     case 28: return "walking_leg_cradles"
     case 29: return "walkout"
     case 30: return "walkout_from_push_up_position"
+    case 31: return "biceps_stretch"
+    case 32: return "glutes_stretch"
+    case 33: return "standing_hamstring_stretch"
+    case 34: return "stretch_90_90"
+    case 35: return "stretch_abs"
+    case 36: return "stretch_butterfly"
+    case 37: return "stretch_calf"
+    case 38: return "stretch_cat_cow"
+    case 39: return "stretch_childs_pose"
+    case 40: return "stretch_cobra"
+    case 41: return "stretch_forearms"
+    case 42: return "stretch_forward_glutes"
+    case 43: return "stretch_front_split"
+    case 44: return "stretch_hamstring"
+    case 45: return "stretch_hip_flexor_and_quad"
+    case 46: return "stretch_lat"
+    case 47: return "stretch_levator_scapulae"
+    case 48: return "stretch_lunge_with_spinal_twist"
+    case 49: return "stretch_lunging_hip_flexor"
+    case 50: return "stretch_lying_abduction"
+    case 51: return "stretch_lying_it_band"
+    case 52: return "stretch_lying_knee_to_chest"
+    case 53: return "stretch_lying_piriformis"
+    case 54: return "stretch_lying_spinal_twist"
+    case 55: return "stretch_neck"
+    case 56: return "stretch_obliques"
+    case 57: return "stretch_over_under_shoulder"
+    case 58: return "stretch_pectoral"
+    case 59: return "stretch_pigeon_pose"
+    case 60: return "stretch_piriformis"
+    case 61: return "stretch_quad"
+    case 62: return "stretch_scorpion"
+    case 63: return "stretch_shoulder"
+    case 64: return "stretch_side"
+    case 65: return "stretch_side_lunge"
+    case 66: return "stretch_side_split"
+    case 67: return "stretch_standing_it_band"
+    case 68: return "stretch_straddle"
+    case 69: return "stretch_triceps"
+    case 70: return "stretch_wall_chest_and_shoulder"
+    case 71: return "neck_rotations_wheelchair"
+    case 72: return "half_kneeling_arm_rotation"
+    case 73: return "three_way_ankle_mobilization"
+    case 74: return "ninety_ninety_hip_switch"
+    case 75: return "active_frog"
+    case 76: return "shoulder_sweeps"
+    case 77: return "ankle_lunges"
+    case 78: return "back_roll_foam_roller"
+    case 79: return "bear_crawl"
+    case 80: return "latissimus_dorsi_foam_roll"
+    case 81: return "reverse_t_hip_opener"
+    case 82: return "shoulder_rolls"
+    case 83: return "chest_openers"
+    case 84: return "triceps_stretch"
+    case 85: return "upper_back_stretch"
+    case 86: return "hip_circles"
+    case 87: return "ankle_stretch"
+    case 88: return "marching_in_place"
+    case 89: return "triceps_stretch_wheelchair"
+    case 90: return "upper_back_stretch_wheelchair"
     default: return "warm_up_exercise_name_\(input)"
   }
 }
@@ -6189,7 +6921,289 @@ fileprivate func rzfit_swift_string_from_run_exercise_name(_ input : FIT_UINT16)
     case 1: return "walk"
     case 2: return "jog"
     case 3: return "sprint"
+    case 4: return "run_or_walk"
+    case 5: return "speed_walk"
+    case 6: return "warm_up"
     default: return "run_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_bike_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "bike"
+    case 1: return "ride"
+    case 2: return "sprint"
+    default: return "bike_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_banded_exercises_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 1: return "ab_twist"
+    case 2: return "back_extension"
+    case 3: return "bicycle_crunch"
+    case 4: return "calf_raises"
+    case 5: return "chest_press"
+    case 6: return "clam_shells"
+    case 7: return "curl"
+    case 8: return "deadbug"
+    case 9: return "deadlift"
+    case 10: return "donkey_kick"
+    case 11: return "external_rotation"
+    case 12: return "external_rotation_at_90_degree_abduction"
+    case 13: return "face_pull"
+    case 14: return "fire_hydrant"
+    case 15: return "fly"
+    case 16: return "front_raise"
+    case 17: return "glute_bridge"
+    case 18: return "hamstring_curls"
+    case 19: return "high_plank_leg_lifts"
+    case 20: return "hip_extension"
+    case 21: return "internal_rotation"
+    case 22: return "jumping_jack"
+    case 23: return "kneeling_crunch"
+    case 24: return "lateral_band_walks"
+    case 25: return "lateral_raise"
+    case 26: return "latpull"
+    case 27: return "leg_abduction"
+    case 28: return "leg_adduction"
+    case 29: return "leg_extension"
+    case 30: return "lunge"
+    case 31: return "plank"
+    case 32: return "pull_apart"
+    case 33: return "push_ups"
+    case 34: return "reverse_crunch"
+    case 35: return "row"
+    case 36: return "shoulder_abduction"
+    case 37: return "shoulder_extension"
+    case 38: return "shoulder_external_rotation"
+    case 39: return "shoulder_flexion_to_90_degrees"
+    case 40: return "side_plank_leg_lifts"
+    case 41: return "side_raise"
+    case 42: return "squat"
+    case 43: return "squat_to_press"
+    case 44: return "tricep_extension"
+    case 45: return "tricep_kickback"
+    case 46: return "upright_row"
+    case 47: return "wall_crawl_with_external_rotation"
+    case 49: return "lateral_raise_wheelchair"
+    case 50: return "triceps_extension_wheelchair"
+    case 51: return "chest_fly_incline_wheelchair"
+    case 52: return "chest_fly_decline_wheelchair"
+    case 53: return "pull_down_wheelchair"
+    case 54: return "straight_arm_pull_down_wheelchair"
+    case 55: return "curl_wheelchair"
+    case 56: return "overhead_curl_wheelchair"
+    case 57: return "face_pull_wheelchair"
+    case 58: return "around_the_world_wheelchair"
+    case 59: return "pull_apart_wheelchair"
+    case 60: return "side_curl_wheelchair"
+    case 61: return "overhead_press_wheelchair"
+    default: return "banded_exercises_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_battle_rope_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "alternating_figure_eight"
+    case 1: return "alternating_jump_wave"
+    case 2: return "alternating_kneeling_to_standing_wave"
+    case 3: return "alternating_lunge_wave"
+    case 4: return "alternating_squat_wave"
+    case 5: return "alternating_wave"
+    case 6: return "alternating_wave_with_lateral_shuffle"
+    case 7: return "clap_wave"
+    case 8: return "double_arm_figure_eight"
+    case 9: return "double_arm_side_to_side_snake"
+    case 10: return "double_arm_side_wave"
+    case 11: return "double_arm_slam"
+    case 12: return "double_arm_wave"
+    case 13: return "grappler_toss"
+    case 14: return "hip_toss"
+    case 15: return "in_and_out_wave"
+    case 16: return "inside_circle"
+    case 17: return "jumping_jacks"
+    case 18: return "outside_circle"
+    case 19: return "rainbow"
+    case 20: return "side_plank_wave"
+    case 21: return "sidewinder"
+    case 22: return "sitting_russian_twist"
+    case 23: return "snake_wave"
+    case 24: return "split_jack"
+    case 25: return "stage_coach"
+    case 26: return "ultimate_warrior"
+    case 27: return "upper_cuts"
+    default: return "battle_rope_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_elliptical_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "elliptical"
+    default: return "elliptical_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_floor_climb_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "floor_climb"
+    default: return "floor_climb_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_indoor_bike_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "air_bike"
+    case 1: return "assault_bike"
+    case 3: return "stationary_bike"
+    default: return "indoor_bike_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_indoor_row_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "rowing_machine"
+    default: return "indoor_row_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_ladder_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "agility"
+    case 1: return "speed"
+    default: return "ladder_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sandbag_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "around_the_world"
+    case 1: return "back_squat"
+    case 2: return "bear_crawl_pull_through"
+    case 3: return "bear_hug_squat"
+    case 4: return "clean"
+    case 5: return "clean_and_press"
+    case 6: return "curl"
+    case 7: return "front_carry"
+    case 8: return "front_squat"
+    case 9: return "lunge"
+    case 10: return "overhead_press"
+    case 11: return "plank_pull_through"
+    case 12: return "rotational_lunge"
+    case 13: return "row"
+    case 14: return "russian_twist"
+    case 15: return "shouldering"
+    case 16: return "shoveling"
+    case 17: return "side_lunge"
+    case 18: return "sprint"
+    case 19: return "zercher_squat"
+    default: return "sandbag_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sled_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "backward_drag"
+    case 1: return "chest_press"
+    case 2: return "forward_drag"
+    case 3: return "low_push"
+    case 4: return "push"
+    case 5: return "row"
+    default: return "sled_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sledge_hammer_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "lateral_swing"
+    case 1: return "hammer_slam"
+    default: return "sledge_hammer_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_stair_stepper_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "stair_stepper"
+    default: return "stair_stepper_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_suspension_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "chest_fly"
+    case 1: return "chest_press"
+    case 2: return "crunch"
+    case 3: return "curl"
+    case 4: return "dip"
+    case 5: return "face_pull"
+    case 6: return "glute_bridge"
+    case 7: return "hamstring_curl"
+    case 8: return "hip_drop"
+    case 9: return "inverted_row"
+    case 10: return "knee_drive_jump"
+    case 11: return "knee_to_chest"
+    case 12: return "lat_pullover"
+    case 13: return "lunge"
+    case 14: return "mountain_climber"
+    case 15: return "pendulum"
+    case 16: return "pike"
+    case 17: return "plank"
+    case 18: return "power_pull"
+    case 19: return "pull_up"
+    case 20: return "push_up"
+    case 21: return "reverse_mountain_climber"
+    case 22: return "reverse_plank"
+    case 23: return "rollout"
+    case 24: return "row"
+    case 25: return "side_lunge"
+    case 26: return "side_plank"
+    case 27: return "single_leg_deadlift"
+    case 28: return "single_leg_squat"
+    case 29: return "sit_up"
+    case 30: return "split"
+    case 31: return "squat"
+    case 32: return "squat_jump"
+    case 33: return "tricep_press"
+    case 34: return "y_fly"
+    default: return "suspension_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_tire_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "flip"
+    default: return "tire_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_bike_outdoor_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "bike"
+    default: return "bike_outdoor_exercise_name_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_run_indoor_exercise_name(_ input : FIT_UINT16) -> String
+{
+   switch input {
+    case 0: return "indoor_track_run"
+    case 1: return "treadmill"
+    default: return "run_indoor_exercise_name_\(input)"
   }
 }
 
@@ -6398,6 +7412,419 @@ fileprivate func rzfit_swift_string_from_gas_consumption_rate_type(_ input : FIT
   }
 }
 
+fileprivate func rzfit_swift_string_from_climb_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "yds"
+    case 1: return "uiaa"
+    case 2: return "french"
+    case 3: return "british_adjectival"
+    case 4: return "british_technical"
+    case 5: return "ewbank"
+    case 6: return "brazilian"
+    case 7: return "saxon"
+    case 8: return "vermin"
+    case 9: return "font"
+    case 10: return "dankyu"
+    case 11: return "yds_pm"
+    default: return "climb_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_yds_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "5_1"
+    case 1: return "5_2"
+    case 2: return "5_3"
+    case 3: return "5_4"
+    case 4: return "5_5"
+    case 5: return "5_6"
+    case 6: return "5_7"
+    case 7: return "5_8"
+    case 8: return "5_9"
+    case 9: return "5_10"
+    case 10: return "5_10a"
+    case 11: return "5_10b"
+    case 12: return "5_10c"
+    case 13: return "5_10d"
+    case 14: return "5_11"
+    case 15: return "5_11a"
+    case 16: return "5_11b"
+    case 17: return "5_11c"
+    case 18: return "5_11d"
+    case 19: return "5_12"
+    case 20: return "5_12a"
+    case 21: return "5_12b"
+    case 22: return "5_12c"
+    case 23: return "5_12d"
+    case 24: return "5_13"
+    case 25: return "5_13a"
+    case 26: return "5_13b"
+    case 27: return "5_13c"
+    case 28: return "5_13d"
+    case 29: return "5_14"
+    case 30: return "5_14a"
+    case 31: return "5_14b"
+    case 32: return "5_14c"
+    case 33: return "5_14d"
+    case 34: return "5_15"
+    case 35: return "5_15a"
+    case 36: return "5_15b"
+    case 37: return "5_15c"
+    case 38: return "5_15d"
+    case 39: return "5_1_minus"
+    case 40: return "5_1_plus"
+    case 41: return "5_2_minus"
+    case 42: return "5_2_plus"
+    case 43: return "5_3_minus"
+    case 44: return "5_3_plus"
+    case 45: return "5_4_minus"
+    case 46: return "5_4_plus"
+    case 47: return "5_5_minus"
+    case 48: return "5_5_plus"
+    case 49: return "5_6_minus"
+    case 50: return "5_6_plus"
+    case 51: return "5_7_minus"
+    case 52: return "5_7_plus"
+    case 53: return "5_8_minus"
+    case 54: return "5_8_plus"
+    case 55: return "5_9_minus"
+    case 56: return "5_9_plus"
+    case 57: return "5_10_minus"
+    case 58: return "5_10_plus"
+    case 59: return "5_11_minus"
+    case 60: return "5_11_plus"
+    case 61: return "5_12_minus"
+    case 62: return "5_12_plus"
+    case 63: return "5_13_minus"
+    case 64: return "5_13_plus"
+    case 65: return "5_14_minus"
+    case 66: return "5_14_plus"
+    case 67: return "5_15_minus"
+    case 68: return "5_15_plus"
+    default: return "yds_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_uiaa_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "I"
+    case 1: return "II"
+    case 2: return "III"
+    case 3: return "IV_minus"
+    case 4: return "IV"
+    case 5: return "IV_plus"
+    case 6: return "V_minus"
+    case 7: return "V"
+    case 8: return "V_plus"
+    case 9: return "VI_minus"
+    case 10: return "VI"
+    case 11: return "VI_plus"
+    case 12: return "VII_minus"
+    case 13: return "VII"
+    case 14: return "VII_plus"
+    case 15: return "VIII_minus"
+    case 16: return "VIII"
+    case 17: return "VIII_plus"
+    case 18: return "IX_minus"
+    case 19: return "IX"
+    case 20: return "IX_plus"
+    case 21: return "X_minus"
+    case 22: return "X"
+    case 23: return "X_plus"
+    case 24: return "XI_minus"
+    case 25: return "XI"
+    case 26: return "XI_plus"
+    case 27: return "XII_minus"
+    default: return "uiaa_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_french_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "1"
+    case 1: return "2"
+    case 2: return "3"
+    case 3: return "4a"
+    case 4: return "4b"
+    case 5: return "4c"
+    case 6: return "5a"
+    case 7: return "5b"
+    case 8: return "5c"
+    case 9: return "6a"
+    case 10: return "6a_plus"
+    case 11: return "6b"
+    case 12: return "6b_plus"
+    case 13: return "6c"
+    case 14: return "6c_plus"
+    case 15: return "7a"
+    case 16: return "7a_plus"
+    case 17: return "7b"
+    case 18: return "7b_plus"
+    case 19: return "7c"
+    case 20: return "7c_plus"
+    case 21: return "8a"
+    case 22: return "8a_plus"
+    case 23: return "8b"
+    case 24: return "8b_plus"
+    case 25: return "8c"
+    case 26: return "8c_plus"
+    case 27: return "9a"
+    case 28: return "9a_plus"
+    case 29: return "9b"
+    default: return "french_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_british_adjectival_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "M"
+    case 1: return "D"
+    case 2: return "HD"
+    case 3: return "VD"
+    case 4: return "MS"
+    case 5: return "S"
+    case 6: return "HS"
+    case 7: return "MVS"
+    case 8: return "VS"
+    case 9: return "HVS"
+    case 10: return "E1"
+    case 11: return "E2"
+    case 12: return "E3"
+    case 13: return "E4"
+    case 14: return "E5"
+    case 15: return "E6"
+    case 16: return "E7"
+    case 17: return "E8"
+    case 18: return "E9"
+    case 19: return "E10"
+    case 20: return "E11"
+    default: return "british_adjectival_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_british_technical_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "1"
+    case 1: return "2"
+    case 2: return "3"
+    case 3: return "4a"
+    case 4: return "4b"
+    case 5: return "4c"
+    case 6: return "5a"
+    case 7: return "5b"
+    case 8: return "5c"
+    case 9: return "6a"
+    case 10: return "6b"
+    case 11: return "6c"
+    case 12: return "7a"
+    case 13: return "7b"
+    case 14: return "7c"
+    default: return "british_technical_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_ewbank_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "4"
+    case 1: return "5"
+    case 2: return "6"
+    case 3: return "7"
+    case 4: return "8"
+    case 5: return "9"
+    case 6: return "10"
+    case 7: return "11"
+    case 8: return "12"
+    case 9: return "13"
+    case 10: return "14"
+    case 11: return "15"
+    case 12: return "16"
+    case 13: return "17"
+    case 14: return "18"
+    case 15: return "19"
+    case 16: return "20"
+    case 17: return "21"
+    case 18: return "22"
+    case 19: return "23"
+    case 20: return "24"
+    case 21: return "25"
+    case 22: return "26"
+    case 23: return "27"
+    case 24: return "28"
+    case 25: return "29"
+    case 26: return "30"
+    case 27: return "31"
+    case 28: return "32"
+    case 29: return "33"
+    case 30: return "34"
+    case 31: return "35"
+    case 32: return "36"
+    case 33: return "37"
+    case 34: return "38"
+    default: return "ewbank_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_brazilian_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "2"
+    case 1: return "3"
+    case 2: return "3c"
+    case 3: return "4"
+    case 4: return "5a"
+    case 5: return "5b"
+    case 6: return "5c"
+    case 7: return "6a"
+    case 8: return "6b"
+    case 9: return "6c"
+    case 10: return "7a"
+    case 11: return "7b"
+    case 12: return "7c"
+    case 13: return "8a"
+    case 14: return "8b"
+    case 15: return "8c"
+    case 16: return "9a"
+    case 17: return "9b"
+    case 18: return "9c"
+    case 19: return "10a"
+    case 20: return "10b"
+    case 21: return "10c"
+    case 22: return "11a"
+    case 23: return "11b"
+    case 24: return "11c"
+    case 25: return "12a"
+    case 26: return "12b"
+    default: return "brazilian_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_saxon_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "I"
+    case 1: return "II"
+    case 2: return "III"
+    case 3: return "IV"
+    case 4: return "V"
+    case 5: return "VI"
+    case 6: return "VII_a"
+    case 7: return "VII_b"
+    case 8: return "VII_c"
+    case 9: return "VIII_a"
+    case 10: return "VIII_b"
+    case 11: return "VIII_c"
+    case 12: return "IX_a"
+    case 13: return "IX_b"
+    case 14: return "IX_c"
+    case 15: return "X_a"
+    case 16: return "X_b"
+    case 17: return "X_c"
+    case 18: return "XI_a"
+    case 19: return "XI_b"
+    case 20: return "XI_c"
+    case 21: return "XII_a"
+    case 22: return "XII_b"
+    case 23: return "XII_c"
+    default: return "saxon_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_vermin_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "vb"
+    case 1: return "v0"
+    case 2: return "v1"
+    case 3: return "v2"
+    case 4: return "v3"
+    case 5: return "v4"
+    case 6: return "v5"
+    case 7: return "v6"
+    case 8: return "v7"
+    case 9: return "v8"
+    case 10: return "v9"
+    case 11: return "v10"
+    case 12: return "v11"
+    case 13: return "v12"
+    case 14: return "v13"
+    case 15: return "v14"
+    case 16: return "v15"
+    case 17: return "v16"
+    case 18: return "v17"
+    default: return "vermin_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_font_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "1"
+    case 1: return "2"
+    case 2: return "3"
+    case 3: return "4"
+    case 4: return "4_plus"
+    case 5: return "5"
+    case 6: return "5_plus"
+    case 7: return "6a"
+    case 8: return "6a_plus"
+    case 9: return "6b"
+    case 10: return "6b_plus"
+    case 11: return "6c"
+    case 12: return "6c_plus"
+    case 13: return "7a"
+    case 14: return "7a_plus"
+    case 15: return "7b"
+    case 16: return "7b_plus"
+    case 17: return "7c"
+    case 18: return "7c_plus"
+    case 19: return "8a"
+    case 20: return "8a_plus"
+    case 21: return "8b"
+    case 22: return "8b_plus"
+    case 23: return "8c"
+    case 24: return "8c_plus"
+    case 25: return "9a"
+    default: return "font_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_dankyu_grading_scale(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "7_kyuu"
+    case 1: return "6_kyuu"
+    case 2: return "5_kyuu"
+    case 3: return "4_kyuu"
+    case 4: return "3_kyuu"
+    case 5: return "2_kyuu"
+    case 6: return "1_kyuu"
+    case 7: return "1_dan"
+    case 8: return "2_dan"
+    case 9: return "3_dan"
+    case 10: return "4_dan"
+    case 11: return "5_dan"
+    default: return "dankyu_grading_scale_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_split_status(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "failure"
+    case 1: return "success"
+    case 2: return "climb_attempted"
+    case 3: return "climb_completed"
+    default: return "split_status_\(input)"
+  }
+}
+
 fileprivate func rzfit_swift_string_from_tap_sensitivity(_ input : FIT_ENUM) -> String
 {
    switch input {
@@ -6416,6 +7843,124 @@ fileprivate func rzfit_swift_string_from_radar_threat_level_type(_ input : FIT_E
     case 2: return "threat_approaching"
     case 3: return "threat_approaching_fast"
     default: return "radar_threat_level_type_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sleep_disruption_severity(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "none"
+    case 1: return "low"
+    case 2: return "medium"
+    case 3: return "high"
+    default: return "sleep_disruption_severity_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_nap_period_feedback(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "none"
+    case 1: return "multiple_naps_during_day"
+    case 2: return "jetlag_ideal_timing_ideal_duration"
+    case 3: return "jetlag_ideal_timing_long_duration"
+    case 4: return "jetlag_late_timing_ideal_duration"
+    case 5: return "jetlag_late_timing_long_duration"
+    case 6: return "ideal_timing_ideal_duration_low_need"
+    case 7: return "ideal_timing_ideal_duration_high_need"
+    case 8: return "ideal_timing_long_duration_low_need"
+    case 9: return "ideal_timing_long_duration_high_need"
+    case 10: return "late_timing_ideal_duration_low_need"
+    case 11: return "late_timing_ideal_duration_high_need"
+    case 12: return "late_timing_long_duration_low_need"
+    case 13: return "late_timing_long_duration_high_need"
+    case 14: return "ideal_duration_low_need"
+    case 15: return "ideal_duration_high_need"
+    case 16: return "long_duration_low_need"
+    case 17: return "long_duration_high_need"
+    default: return "nap_period_feedback_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_nap_source(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "automatic"
+    case 1: return "manual_device"
+    case 2: return "manual_gc"
+    default: return "nap_source_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sonar_packet_id(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "xx_ant_id"
+    case 1: return "t1_pressure_depth"
+    case 2: return "t1_msg_rly_from_tsb"
+    case 3: return "rsvd_3"
+    case 4: return "t1_info_resp"
+    case 5: return "t1_nav_rly_from_tsb"
+    case 6: return "rsvd_6"
+    case 7: return "rsvd_7"
+    case 8: return "rsvd_8"
+    case 9: return "rsvd_9"
+    case 10: return "t1_pressure_heart_resp_rate"
+    case 11: return "rsvd_11"
+    case 12: return "t1_ack_relay"
+    case 13: return "rsvd_13"
+    case 14: return "rsvd_14"
+    case 15: return "rsvd_15"
+    case 16: return "tsb_emer_alert"
+    case 17: return "tsb_canned_msg"
+    case 18: return "tsb_info_req"
+    case 19: return "tsb_nav"
+    case 21: return "rsvd_21"
+    case 22: return "tsb_ack"
+    case 23: return "rsvd_23"
+    case 24: return "rsvd_24"
+    case 25: return "rsvd_25"
+    case 26: return "wch_emer_alert"
+    case 27: return "wch_canned_msg"
+    case 28: return "wch_heart_resp_rate"
+    case 29: return "wch_ack"
+    case 30: return "rsvd_30"
+    case 31: return "rsvd_31"
+    case 32: return "gen_debug"
+    default: return "sonar_packet_id_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sonar_heading(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "north"
+    case 1: return "north_east"
+    case 2: return "east"
+    case 3: return "south_east"
+    case 4: return "south"
+    case 5: return "south_west"
+    case 6: return "west"
+    case 7: return "north_west"
+    default: return "sonar_heading_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sonar_message_type(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "emergency_message"
+    case 1: return "canned_message"
+    default: return "sonar_message_type_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_sonar_message_source(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "dive_app"
+    case 1: return "watch"
+    default: return "sonar_message_source_\(input)"
   }
 }
 
@@ -6456,6 +8001,34 @@ fileprivate func rzfit_swift_string_from_no_fly_time_mode(_ input : FIT_ENUM) ->
     case 0: return "standard"
     case 1: return "flat_24_hours"
     default: return "no_fly_time_mode_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_dive_section_type(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "ascent"
+    case 1: return "descent"
+    case 2: return "hang"
+    default: return "dive_section_type_\(input)"
+  }
+}
+
+fileprivate func rzfit_swift_string_from_apnea_discipline(_ input : FIT_ENUM) -> String
+{
+   switch input {
+    case 0: return "constant_weight_with_fins"
+    case 1: return "constant_weight_with_bifins"
+    case 2: return "constant_weight_without_fins"
+    case 3: return "dynamic_with_fins"
+    case 4: return "dynamic_with_bifins"
+    case 5: return "dynamic_without_fins"
+    case 6: return "free_immersion"
+    case 7: return "no_limit"
+    case 8: return "speed_endurance_apnea"
+    case 9: return "static_apnea"
+    case 10: return "variable_weight"
+    default: return "apnea_discipline_\(input)"
   }
 }
 
@@ -6827,6 +8400,15 @@ fileprivate func rzfit_swift_field_num_to_string_for_met_zone( field_num : FIT_U
     default: return "met_zone_field_num_\(field_num)"
   }
 }
+fileprivate func rzfit_swift_field_num_to_string_for_training_settings( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 31: return "target_distance"
+    case 32: return "target_speed"
+    case 33: return "target_time"
+    case 153: return "precise_target_speed"
+    default: return "training_settings_field_num_\(field_num)"
+  }
+}
 fileprivate func rzfit_swift_field_num_to_string_for_dive_settings( field_num : FIT_UINT16 , strings : [String:String] ) -> String {
   switch field_num {
     case 253: return "timestamp"
@@ -6966,7 +8548,13 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 8: return "total_timer_time"
     case 9: return "total_distance"
     case 10:
-      if strings["sport"] == "running" {
+      if strings["sub_sport"] == "strength_training" {
+        return "total_reps"
+      }else if strings["sport"] == "hiit" {
+        return "total_reps"
+      }else if strings["sub_sport"] == "station" {
+        return "total_reps"
+      }else if strings["sport"] == "running" {
         return "total_strides"
       }else if strings["sport"] == "walking" {
         return "total_strides"
@@ -6978,6 +8566,10 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
         return "total_strokes"
       }else if strings["sport"] == "stand_up_paddleboarding" {
         return "total_strokes"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "total_pushes"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "total_pushes"
       }else{
         return "total_cycles"
       }
@@ -6990,12 +8582,32 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 18:
       if strings["sport"] == "running" {
         return "avg_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "avg_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "avg_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "avg_push_cadence"
       }else{
         return "avg_cadence"
       }
     case 19:
       if strings["sport"] == "running" {
         return "max_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "max_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "max_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "max_push_cadence"
       }else{
         return "max_cadence"
       }
@@ -7050,6 +8662,9 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 69: return "avg_lap_time"
     case 70: return "best_lap_index"
     case 71: return "min_altitude"
+    case 78: return "active_time"
+    case 79: return "avg_strokes_per_length"
+    case 80: return "avg_swolf"
     case 82: return "player_score"
     case 83: return "opponent_score"
     case 84: return "opponent_name"
@@ -7074,6 +8689,9 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 103: return "avg_left_pedal_smoothness"
     case 104: return "avg_right_pedal_smoothness"
     case 105: return "avg_combined_pedal_smoothness"
+    case 106: return "num_segment_laps"
+    case 107: return "front_gear_shift_count"
+    case 108: return "rear_gear_shift_count"
     case 110: return "sport_profile_name"
     case 111: return "sport_index"
     case 112: return "time_standing"
@@ -7127,6 +8745,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 193: return "workout_rpe"
     case 194: return "avg_spo2"
     case 195: return "avg_stress"
+    case 196: return "metabolic_calories"
     case 197: return "sdrr_hrv"
     case 198: return "rmssd_hrv"
     case 199: return "total_fractional_ascent"
@@ -7134,6 +8753,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_session( field_num : FIT_UI
     case 208: return "avg_core_temperature"
     case 209: return "min_core_temperature"
     case 210: return "max_core_temperature"
+    case 211: return "avg_grade_adjusted_speed"
     default: return "session_field_num_\(field_num)"
   }
 }
@@ -7164,6 +8784,10 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
         return "total_strokes"
       }else if strings["sport"] == "stand_up_paddleboarding" {
         return "total_strokes"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "total_pushes"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "total_pushes"
       }else{
         return "total_cycles"
       }
@@ -7176,12 +8800,32 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
     case 17:
       if strings["sport"] == "running" {
         return "avg_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "avg_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "avg_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "avg_push_cadence"
       }else{
         return "avg_cadence"
       }
     case 18:
       if strings["sport"] == "running" {
         return "max_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "max_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "max_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "max_push_cadence"
       }else{
         return "max_cadence"
       }
@@ -7193,6 +8837,10 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
     case 24: return "lap_trigger"
     case 25: return "sport"
     case 26: return "event_group"
+    case 27: return "nec_lat"
+    case 28: return "nec_long"
+    case 29: return "swc_lat"
+    case 30: return "swc_long"
     case 32: return "num_lengths"
     case 33: return "normalized_power"
     case 34: return "left_right_balance"
@@ -7224,7 +8872,9 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
     case 61: return "repetition_num"
     case 62: return "min_altitude"
     case 63: return "min_heart_rate"
+    case 70: return "active_time"
     case 71: return "wkt_step_index"
+    case 73: return "avg_swolf"
     case 74: return "opponent_score"
     case 75: return "stroke_count"
     case 76: return "zone_count"
@@ -7241,11 +8891,14 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
     case 87: return "avg_saturated_hemoglobin_percent"
     case 88: return "min_saturated_hemoglobin_percent"
     case 89: return "max_saturated_hemoglobin_percent"
+    case 90: return "avg_strokes_per_length"
     case 91: return "avg_left_torque_effectiveness"
     case 92: return "avg_right_torque_effectiveness"
     case 93: return "avg_left_pedal_smoothness"
     case 94: return "avg_right_pedal_smoothness"
     case 95: return "avg_combined_pedal_smoothness"
+    case 96: return "front_gear_shift_count"
+    case 97: return "rear_gear_shift_count"
     case 98: return "time_standing"
     case 99: return "stand_count"
     case 100: return "avg_left_pco"
@@ -7282,11 +8935,13 @@ fileprivate func rzfit_swift_field_num_to_string_for_lap( field_num : FIT_UINT16
     case 151: return "jump_count"
     case 153: return "avg_grit"
     case 154: return "avg_flow"
+    case 155: return "metabolic_calories"
     case 156: return "total_fractional_ascent"
     case 157: return "total_fractional_descent"
     case 158: return "avg_core_temperature"
     case 159: return "min_core_temperature"
     case 160: return "max_core_temperature"
+    case 161: return "avg_grade_adjusted_speed"
     default: return "lap_field_num_\(field_num)"
   }
 }
@@ -7314,6 +8969,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_length( field_num : FIT_UIN
     case 23: return "enhanced_max_respiration_rate"
     case 24: return "avg_respiration_rate"
     case 25: return "max_respiration_rate"
+    case 26: return "metabolic_calories"
     default: return "length_field_num_\(field_num)"
   }
 }
@@ -7568,6 +9224,13 @@ fileprivate func rzfit_swift_field_num_to_string_for_training_file( field_num : 
     default: return "training_file_field_num_\(field_num)"
   }
 }
+fileprivate func rzfit_swift_field_num_to_string_for_battery( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 253: return "timestamp"
+    case 2: return "capacity"
+    default: return "battery_field_num_\(field_num)"
+  }
+}
 fileprivate func rzfit_swift_field_num_to_string_for_weather_conditions( field_num : FIT_UINT16 ) -> String {
   switch field_num {
     case 253: return "timestamp"
@@ -7675,6 +9338,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_barometer_data( field_num :
     case 0: return "timestamp_ms"
     case 1: return "sample_time_offset"
     case 2: return "baro_pres"
+    case 3: return "enhanced_altitude"
     default: return "barometer_data_field_num_\(field_num)"
   }
 }
@@ -7827,17 +9491,26 @@ fileprivate func rzfit_swift_field_num_to_string_for_jump( field_num : FIT_UINT1
     default: return "jump_field_num_\(field_num)"
   }
 }
-fileprivate func rzfit_swift_field_num_to_string_for_split( field_num : FIT_UINT16 ) -> String {
+fileprivate func rzfit_swift_field_num_to_string_for_split( field_num : FIT_UINT16 , strings : [String:String] ) -> String {
   switch field_num {
     case 254: return "message_index"
+    case 253: return "timestamp"
     case 0: return "split_type"
     case 1: return "total_elapsed_time"
     case 2: return "total_timer_time"
     case 3: return "total_distance"
     case 4: return "avg_speed"
     case 9: return "start_time"
+    case 11: return "sport"
+    case 12: return "sub_sport"
     case 13: return "total_ascent"
     case 14: return "total_descent"
+    case 15: return "avg_heart_rate"
+    case 16: return "max_heart_rate"
+    case 17: return "nec_lat"
+    case 18: return "nec_long"
+    case 19: return "swc_lat"
+    case 20: return "swc_long"
     case 21: return "start_position_lat"
     case 22: return "start_position_long"
     case 23: return "end_position_lat"
@@ -7846,15 +9519,181 @@ fileprivate func rzfit_swift_field_num_to_string_for_split( field_num : FIT_UINT
     case 26: return "avg_vert_speed"
     case 27: return "end_time"
     case 28: return "total_calories"
+    case 29:
+      if strings["sport"] == "running" {
+        return "avg_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "avg_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "avg_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "avg_push_cadence"
+      }else{
+        return "avg_cadence"
+      }
+    case 30:
+      if strings["sport"] == "running" {
+        return "max_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "max_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "max_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "max_push_cadence"
+      }else{
+        return "max_cadence"
+      }
+    case 31:
+      if strings["sport"] == "running" {
+        return "total_strides"
+      }else if strings["sport"] == "walking" {
+        return "total_strides"
+      }else if strings["sport"] == "cycling" {
+        return "total_strokes"
+      }else if strings["sport"] == "swimming" {
+        return "total_strokes"
+      }else if strings["sport"] == "rowing" {
+        return "total_strokes"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "total_strokes"
+      }else if strings["sport"] == "hiit" {
+        return "total_reps"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "total_pushes"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "total_pushes"
+      }else{
+        return "total_cycles"
+      }
+    case 32: return "avg_temperature"
+    case 33: return "max_temperature"
+    case 34: return "min_temperature"
+    case 35: return "avg_vertical_oscillation"
+    case 36: return "avg_vertical_ratio"
+    case 37: return "avg_stance_time"
+    case 38: return "avg_stance_time_balance"
+    case 39: return "avg_step_length"
+    case 40: return "avg_power"
+    case 41: return "max_power"
+    case 42: return "normalized_power"
+    case 43: return "left_right_balance"
+    case 44: return "time_standing"
+    case 45: return "avg_left_pco"
+    case 46: return "avg_right_pco"
+    case 47: return "avg_left_power_phase"
+    case 48: return "avg_left_power_phase_peak"
+    case 49: return "avg_right_power_phase"
+    case 50: return "avg_right_power_phase_peak"
+    case 51: return "avg_power_position"
+    case 52: return "max_power_position"
+    case 53: return "avg_left_torque_effectiveness"
+    case 54: return "avg_right_torque_effectiveness"
+    case 55: return "avg_left_pedal_smoothness"
+    case 56: return "avg_right_pedal_smoothness"
+    case 57: return "avg_combined_pedal_smoothness"
+    case 58: return "avg_flow"
+    case 59: return "total_grit"
+    case 62: return "swim_stroke"
+    case 63: return "num_active_lengths"
+    case 64: return "avg_swolf"
+    case 65: return "avg_stroke_distance"
+    case 66: return "avg_strokes_per_length"
+    case 67: return "first_lap_index"
+    case 68: return "num_laps"
+    case 69: return "climb_grading_scale"
+    case 70:
+      if strings["climb_grading_scale"] == "yds" {
+        return "climb_grade_yds"
+      }else if strings["climb_grading_scale"] == "uiaa" {
+        return "climb_grade_uiaa"
+      }else if strings["climb_grading_scale"] == "french" {
+        return "climb_grade_french"
+      }else if strings["climb_grading_scale"] == "british_adjectival" {
+        return "climb_grade_british_adjectival"
+      }else if strings["climb_grading_scale"] == "british_technical" {
+        return "climb_grade_british_technical"
+      }else if strings["climb_grading_scale"] == "ewbank" {
+        return "climb_grade_ewbank"
+      }else if strings["climb_grading_scale"] == "brazilian" {
+        return "climb_grade_brazilian"
+      }else if strings["climb_grading_scale"] == "saxon" {
+        return "climb_grade_saxon"
+      }else if strings["climb_grading_scale"] == "vermin" {
+        return "climb_grade_vermin"
+      }else if strings["climb_grading_scale"] == "font" {
+        return "climb_grade_font"
+      }else if strings["climb_grading_scale"] == "dankyu" {
+        return "climb_grade_dankyu"
+      }else{
+        return "__INCOMPLETE__"
+      }
+    case 71: return "status"
+    case 72: return "num_falls"
+    case 73: return "climb_send"
     case 74: return "start_elevation"
+    case 78: return "active_time"
+    case 79: return "metabolic_calories"
+    case 80: return "total_fractional_ascent"
+    case 81: return "total_fractional_descent"
+    case 88: return "avg_grade"
+    case 89: return "max_grade"
+    case 90:
+      if strings["sport"] == "running" {
+        return "min_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "min_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "min_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "min_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "min_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "min_push_cadence"
+      }else{
+        return "min_cadence"
+      }
+    case 93: return "avg_grade_adjusted_speed"
+    case 94: return "avg_stress"
+    case 99: return "avg_vam"
+    case 104: return "jump_count"
     case 110: return "total_moving_time"
+    case 112: return "dive_section_type"
+    case 113: return "avg_ascent_rate"
+    case 114: return "max_ascent_rate"
+    case 115: return "avg_descent_rate"
+    case 116: return "max_descent_rate"
+    case 117: return "total_ascent_time"
+    case 118: return "total_descent_time"
+    case 119: return "total_hang_time"
+    case 120: return "apnea_discipline"
+    case 121: return "avg_depth"
+    case 122: return "max_depth"
+    case 124: return "min_heart_rate"
+    case 127: return "surface_interval"
+    case 142: return "total_fractional_cycles"
+    case 144: return "avg_stance_time_percent"
+    case 168: return "total_anaerobic_training_effect"
+    case 169: return "front_gear_shift_count"
+    case 170: return "rear_gear_shift_count"
     default: return "split_field_num_\(field_num)"
   }
 }
-fileprivate func rzfit_swift_field_num_to_string_for_split_summary( field_num : FIT_UINT16 ) -> String {
+fileprivate func rzfit_swift_field_num_to_string_for_split_summary( field_num : FIT_UINT16 , strings : [String:String] ) -> String {
   switch field_num {
     case 254: return "message_index"
+    case 253: return "timestamp"
     case 0: return "split_type"
+    case 1: return "sport"
+    case 2: return "sub_sport"
     case 3: return "num_splits"
     case 4: return "total_timer_time"
     case 5: return "total_distance"
@@ -7866,7 +9705,139 @@ fileprivate func rzfit_swift_field_num_to_string_for_split_summary( field_num : 
     case 11: return "max_heart_rate"
     case 12: return "avg_vert_speed"
     case 13: return "total_calories"
+    case 14:
+      if strings["sport"] == "running" {
+        return "avg_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "avg_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "avg_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "avg_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "avg_push_cadence"
+      }else{
+        return "avg_cadence"
+      }
+    case 15:
+      if strings["sport"] == "running" {
+        return "max_running_cadence"
+      }else if strings["sport"] == "swimming" {
+        return "max_swimming_cadence"
+      }else if strings["sport"] == "rowing" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "max_paddlesport_cadence"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "max_push_cadence"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "max_push_cadence"
+      }else{
+        return "max_cadence"
+      }
+    case 16:
+      if strings["sport"] == "running" {
+        return "total_strides"
+      }else if strings["sport"] == "walking" {
+        return "total_strides"
+      }else if strings["sport"] == "cycling" {
+        return "total_strokes"
+      }else if strings["sport"] == "swimming" {
+        return "total_strokes"
+      }else if strings["sport"] == "rowing" {
+        return "total_strokes"
+      }else if strings["sport"] == "stand_up_paddleboarding" {
+        return "total_strokes"
+      }else if strings["sport"] == "hiit" {
+        return "total_reps"
+      }else if strings["sport"] == "wheelchair_push_run" {
+        return "total_pushes"
+      }else if strings["sport"] == "wheelchair_push_walk" {
+        return "total_pushes"
+      }else{
+        return "total_cycles"
+      }
+    case 17: return "avg_temperature"
+    case 18: return "max_temperature"
+    case 19: return "min_temperature"
+    case 20: return "avg_vertical_oscillation"
+    case 21: return "avg_vertical_ratio"
+    case 22: return "avg_stance_time"
+    case 23: return "avg_stance_time_balance"
+    case 24: return "avg_step_length"
+    case 25: return "avg_power"
+    case 26: return "max_power"
+    case 27: return "normalized_power"
+    case 28: return "left_right_balance"
+    case 29: return "time_standing"
+    case 30: return "avg_left_pco"
+    case 31: return "avg_right_pco"
+    case 32: return "avg_left_power_phase"
+    case 33: return "avg_left_power_phase_peak"
+    case 34: return "avg_right_power_phase"
+    case 35: return "avg_right_power_phase_peak"
+    case 36: return "avg_power_position"
+    case 37: return "max_power_position"
+    case 38: return "avg_left_torque_effectiveness"
+    case 39: return "avg_right_torque_effectiveness"
+    case 40: return "avg_left_pedal_smoothness"
+    case 41: return "avg_right_pedal_smoothness"
+    case 42: return "avg_combined_pedal_smoothness"
+    case 43: return "avg_flow"
+    case 44: return "total_grit"
+    case 47: return "swim_stroke"
+    case 48: return "num_active_lengths"
+    case 49: return "avg_swolf"
+    case 50: return "avg_stroke_distance"
+    case 51: return "avg_strokes_per_length"
+    case 52: return "avg_ascent"
+    case 53: return "max_ascent"
+    case 54: return "climb_grading_scale"
+    case 55:
+      if strings["climb_grading_scale"] == "yds" {
+        return "climb_max_grade_yds"
+      }else if strings["climb_grading_scale"] == "uiaa" {
+        return "climb_max_grade_uiaa"
+      }else if strings["climb_grading_scale"] == "french" {
+        return "climb_max_grade_french"
+      }else if strings["climb_grading_scale"] == "british_adjectival" {
+        return "climb_max_grade_british_adjectival"
+      }else if strings["climb_grading_scale"] == "british_technical" {
+        return "climb_max_grade_british_technical"
+      }else if strings["climb_grading_scale"] == "ewbank" {
+        return "climb_max_grade_ewbank"
+      }else if strings["climb_grading_scale"] == "brazilian" {
+        return "climb_max_grade_brazilian"
+      }else if strings["climb_grading_scale"] == "saxon" {
+        return "climb_max_grade_saxon"
+      }else if strings["climb_grading_scale"] == "vermin" {
+        return "climb_max_grade_vermin"
+      }else if strings["climb_grading_scale"] == "font" {
+        return "climb_max_grade_font"
+      }else if strings["climb_grading_scale"] == "dankyu" {
+        return "climb_max_grade_dankyu"
+      }else{
+        return "__INCOMPLETE__"
+      }
+    case 56: return "num_falls"
+    case 58: return "num_climbs_attempted"
+    case 59: return "num_climbs_completed"
+    case 60: return "max_distance"
+    case 64: return "metabolic_calories"
+    case 65: return "active_time"
+    case 66: return "total_fractional_ascent"
+    case 67: return "total_fractional_descent"
+    case 68: return "avg_fractional_ascent"
+    case 69: return "max_fractional_ascent"
+    case 71: return "avg_grade_adjusted_speed"
+    case 72: return "avg_stress"
     case 77: return "total_moving_time"
+    case 79: return "start_time"
+    case 87: return "min_heart_rate"
+    case 91: return "avg_stance_time_percent"
+    case 101: return "max_total_timer_time"
     default: return "split_summary_field_num_\(field_num)"
   }
 }
@@ -8068,6 +10039,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_segment_lap( field_num : FI
     case 85: return "total_flow"
     case 86: return "avg_grit"
     case 87: return "avg_flow"
+    case 88: return "metabolic_calories"
     case 89: return "total_fractional_ascent"
     case 90: return "total_fractional_descent"
     case 91: return "enhanced_avg_altitude"
@@ -8400,6 +10372,7 @@ fileprivate func rzfit_swift_field_num_to_string_for_monitoring( field_num : FIT
     case 32: return "descent"
     case 33: return "moderate_activity_minutes"
     case 34: return "vigorous_activity_minutes"
+    case 41: return "pushes"
     default: return "monitoring_field_num_\(field_num)"
   }
 }
@@ -8785,6 +10758,78 @@ fileprivate func rzfit_swift_field_num_to_string_for_sleep_assessment( field_num
     default: return "sleep_assessment_field_num_\(field_num)"
   }
 }
+fileprivate func rzfit_swift_field_num_to_string_for_sleep_disruption_severity_period( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 254: return "message_index"
+    case 253: return "timestamp"
+    case 0: return "severity"
+    default: return "sleep_disruption_severity_period_field_num_\(field_num)"
+  }
+}
+fileprivate func rzfit_swift_field_num_to_string_for_sleep_disruption_overnight_severity( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 253: return "timestamp"
+    case 0: return "severity"
+    default: return "sleep_disruption_overnight_severity_field_num_\(field_num)"
+  }
+}
+fileprivate func rzfit_swift_field_num_to_string_for_nap_event( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 254: return "message_index"
+    case 253: return "timestamp"
+    case 0: return "start_time"
+    case 1: return "start_timezone_offset"
+    case 2: return "end_time"
+    case 3: return "end_timezone_offset"
+    case 4: return "feedback"
+    case 5: return "is_deleted"
+    case 6: return "source"
+    case 7: return "update_timestamp"
+    default: return "nap_event_field_num_\(field_num)"
+  }
+}
+fileprivate func rzfit_swift_field_num_to_string_for_tsb_sonar_message_event( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 0: return "sonar_packet_id"
+    case 21: return "diver_location_accuracy"
+    case 22: return "message_type"
+    case 23: return "message_source"
+    default: return "tsb_sonar_message_event_field_num_\(field_num)"
+  }
+}
+fileprivate func rzfit_swift_field_num_to_string_for_tsb_settings( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 0: return "tx_enable"
+    case 1: return "proportional_gain"
+    case 2: return "integral_gain"
+    case 3: return "fixed_gain"
+    case 4: return "rssi_setpoint"
+    case 5: return "plt_thresh_mult"
+    case 6: return "plt_thresh"
+    case 7: return "transducer_spacing"
+    case 8: return "calib_accel"
+    case 9: return "calib_gyro"
+    case 10: return "calib_mag"
+    case 11: return "calib_mag_soft_x"
+    case 12: return "calib_mag_soft_y"
+    case 13: return "calib_mag_soft_z"
+    case 14: return "max_tx_duty_cycle"
+    case 15: return "tx_chan"
+    case 16: return "search_gain"
+    default: return "tsb_settings_field_num_\(field_num)"
+  }
+}
+fileprivate func rzfit_swift_field_num_to_string_for_tsb_diver_config( field_num : FIT_UINT16 ) -> String {
+  switch field_num {
+    case 0: return "ant_id"
+    case 1: return "diver_name"
+    case 2: return "t1_tankpod_sw_ver"
+    case 3: return "location_enabled"
+    case 4: return "messaging_enabled"
+    case 5: return "t1_owner_ant_id"
+    default: return "tsb_diver_config_field_num_\(field_num)"
+  }
+}
 fileprivate func rzfit_swift_field_num_to_string_for_skin_temp_overnight( field_num : FIT_UINT16 ) -> String {
   switch field_num {
     case 253: return "timestamp"
@@ -8809,6 +10854,7 @@ func rzfit_swift_field_num_to_string( mesg_num : FIT_UINT16, field_num : FIT_UIN
     case 9: return rzfit_swift_field_num_to_string_for_power_zone(field_num: field_num)
     case 10: return rzfit_swift_field_num_to_string_for_met_zone(field_num: field_num)
     case 12: return rzfit_swift_field_num_to_string_for_sport(field_num: field_num)
+    case 13: return rzfit_swift_field_num_to_string_for_training_settings(field_num: field_num)
     case 15: return rzfit_swift_field_num_to_string_for_goal(field_num: field_num)
     case 18: return rzfit_swift_field_num_to_string_for_session(field_num: field_num, strings: strings)
     case 19: return rzfit_swift_field_num_to_string_for_lap(field_num: field_num, strings: strings)
@@ -8838,6 +10884,7 @@ func rzfit_swift_field_num_to_string( mesg_num : FIT_UINT16, field_num : FIT_UIN
     case 82: return rzfit_swift_field_num_to_string_for_ant_channel_id(field_num: field_num)
     case 101: return rzfit_swift_field_num_to_string_for_length(field_num: field_num)
     case 103: return rzfit_swift_field_num_to_string_for_monitoring_info(field_num: field_num)
+    case 104: return rzfit_swift_field_num_to_string_for_battery(field_num: field_num)
     case 106: return rzfit_swift_field_num_to_string_for_slave_device(field_num: field_num, strings: strings)
     case 127: return rzfit_swift_field_num_to_string_for_connectivity(field_num: field_num)
     case 128: return rzfit_swift_field_num_to_string_for_weather_conditions(field_num: field_num)
@@ -8897,14 +10944,17 @@ func rzfit_swift_field_num_to_string( mesg_num : FIT_UINT16, field_num : FIT_UIN
     case 306: return rzfit_swift_field_num_to_string_for_hsa_stress_data(field_num: field_num)
     case 307: return rzfit_swift_field_num_to_string_for_hsa_respiration_data(field_num: field_num)
     case 308: return rzfit_swift_field_num_to_string_for_hsa_heart_rate_data(field_num: field_num)
-    case 312: return rzfit_swift_field_num_to_string_for_split(field_num: field_num)
-    case 313: return rzfit_swift_field_num_to_string_for_split_summary(field_num: field_num)
+    case 312: return rzfit_swift_field_num_to_string_for_split(field_num: field_num, strings: strings)
+    case 313: return rzfit_swift_field_num_to_string_for_split_summary(field_num: field_num, strings: strings)
     case 314: return rzfit_swift_field_num_to_string_for_hsa_body_battery_data(field_num: field_num)
     case 315: return rzfit_swift_field_num_to_string_for_hsa_event(field_num: field_num)
     case 317: return rzfit_swift_field_num_to_string_for_climb_pro(field_num: field_num)
     case 319: return rzfit_swift_field_num_to_string_for_tank_update(field_num: field_num)
     case 323: return rzfit_swift_field_num_to_string_for_tank_summary(field_num: field_num)
     case 346: return rzfit_swift_field_num_to_string_for_sleep_assessment(field_num: field_num)
+    case 364: return rzfit_swift_field_num_to_string_for_tsb_sonar_message_event(field_num: field_num)
+    case 365: return rzfit_swift_field_num_to_string_for_tsb_settings(field_num: field_num)
+    case 366: return rzfit_swift_field_num_to_string_for_tsb_diver_config(field_num: field_num)
     case 370: return rzfit_swift_field_num_to_string_for_hrv_status_summary(field_num: field_num)
     case 371: return rzfit_swift_field_num_to_string_for_hrv_value(field_num: field_num)
     case 372: return rzfit_swift_field_num_to_string_for_raw_bbi(field_num: field_num)
@@ -8916,6 +10966,9 @@ func rzfit_swift_field_num_to_string( mesg_num : FIT_UINT16, field_num : FIT_UIN
     case 393: return rzfit_swift_field_num_to_string_for_dive_apnea_alarm(field_num: field_num)
     case 398: return rzfit_swift_field_num_to_string_for_skin_temp_overnight(field_num: field_num)
     case 409: return rzfit_swift_field_num_to_string_for_hsa_wrist_temperature_data(field_num: field_num)
+    case 412: return rzfit_swift_field_num_to_string_for_nap_event(field_num: field_num)
+    case 470: return rzfit_swift_field_num_to_string_for_sleep_disruption_severity_period(field_num: field_num)
+    case 471: return rzfit_swift_field_num_to_string_for_sleep_disruption_overnight_severity(field_num: field_num)
     default: return "mesg_num_\(mesg_num)_field_num_\(field_num)"
    }
 }
@@ -9877,6 +11930,29 @@ fileprivate func rzfit_swift_string_dict_for_met_zone( ptr : UnsafePointer<FIT_M
 fileprivate func rzfit_swift_date_dict_for_met_zone( ptr : UnsafePointer<FIT_MET_ZONE_MESG>) -> [String:Date] {
   return [:]
 }
+fileprivate func rzfit_swift_value_dict_for_training_settings( ptr : UnsafePointer<FIT_TRAINING_SETTINGS_MESG>) -> [String:Double] {
+  var rv : [String:Double] = [:]
+  let x : FIT_TRAINING_SETTINGS_MESG = ptr.pointee
+  if x.target_distance != FIT_UINT32_INVALID  {
+    let val : Double = (Double(x.target_distance)/Double(100))
+    rv[ "target_distance" ] = val
+  }
+  if x.target_time != FIT_UINT32_INVALID  {
+    let val : Double = Double(x.target_time)
+    rv[ "target_time" ] = val
+  }
+  if x.target_speed != FIT_UINT16_INVALID  {
+    let val : Double = (Double(x.target_speed)/Double(1000))
+    rv[ "target_speed" ] = val
+  }
+  return rv
+}
+fileprivate func rzfit_swift_string_dict_for_training_settings( ptr : UnsafePointer<FIT_TRAINING_SETTINGS_MESG>) -> [String:String] {
+  return [:]
+}
+fileprivate func rzfit_swift_date_dict_for_training_settings( ptr : UnsafePointer<FIT_TRAINING_SETTINGS_MESG>) -> [String:Date] {
+  return [:]
+}
 fileprivate func rzfit_swift_value_dict_for_dive_settings( ptr : UnsafePointer<FIT_DIVE_SETTINGS_MESG>) -> [String:Double] {
   return [:]
 }
@@ -10037,7 +12113,16 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
     rv[ "total_distance" ] = val
   }
   if x.total_cycles != FIT_UINT32_INVALID  {
-      if x.sport == 1 { // running
+      if x.sub_sport == 20 { // strength_training
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_reps" ] = val
+      }else if x.sport == 62 { // hiit
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_reps" ] = val
+      }else if x.sub_sport == 147 { // station
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_reps" ] = val
+      }else if x.sport == 1 { // running
          let val : Double = Double(x.total_cycles)
          rv[ "total_strides" ] = val
       }else if x.sport == 11 { // walking
@@ -10055,6 +12140,12 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
       }else if x.sport == 37 { // stand_up_paddleboarding
          let val : Double = Double(x.total_cycles)
          rv[ "total_strokes" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_pushes" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_pushes" ] = val
       }else{
         let val : Double = Double(x.total_cycles)
         rv[ "total_cycles" ] = val
@@ -10119,6 +12210,10 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
   if x.avg_lap_time != FIT_UINT32_INVALID  {
     let val : Double = (Double(x.avg_lap_time)/Double(1000))
     rv[ "avg_lap_time" ] = val
+  }
+  if x.active_time != FIT_UINT32_INVALID  {
+    let val : Double = (Double(x.active_time)/Double(1000))
+    rv[ "active_time" ] = val
   }
   if x.enhanced_avg_speed != FIT_UINT32_INVALID  {
     let val : Double = (Double(x.enhanced_avg_speed)/Double(1000))
@@ -10270,6 +12365,14 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
     let val : Double = (Double(x.min_altitude)/Double(5))-Double(500)
     rv[ "min_altitude" ] = val
   }
+  if x.avg_strokes_per_length != FIT_UINT16_INVALID  {
+    let val : Double = (Double(x.avg_strokes_per_length)/Double(10))
+    rv[ "avg_strokes_per_length" ] = val
+  }
+  if x.avg_swolf != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.avg_swolf)
+    rv[ "avg_swolf" ] = val
+  }
   if x.player_score != FIT_UINT16_INVALID  {
     let val : Double = Double(x.player_score)
     rv[ "player_score" ] = val
@@ -10308,6 +12411,18 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
     let val : Double = (Double(x.avg_stance_time)/Double(10))
     rv[ "avg_stance_time" ] = val
   }
+  if x.num_segment_laps != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.num_segment_laps)
+    rv[ "num_segment_laps" ] = val
+  }
+  if x.front_gear_shift_count != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.front_gear_shift_count)
+    rv[ "front_gear_shift_count" ] = val
+  }
+  if x.rear_gear_shift_count != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.rear_gear_shift_count)
+    rv[ "rear_gear_shift_count" ] = val
+  }
   if x.avg_vam != FIT_UINT16_INVALID  {
     let val : Double = (Double(x.avg_vam)/Double(1000))
     rv[ "avg_vam" ] = val
@@ -10324,6 +12439,21 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
       if x.sport == 1 { // running
          let val : Double = Double(x.avg_cadence)
          rv[ "avg_running_cadence" ] = val
+      }else if x.sport == 5 { // swimming
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_swimming_cadence" ] = val
+      }else if x.sport == 15 { // rowing
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_paddlesport_cadence" ] = val
+      }else if x.sport == 37 { // stand_up_paddleboarding
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_paddlesport_cadence" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_push_cadence" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_push_cadence" ] = val
       }else{
         let val : Double = Double(x.avg_cadence)
         rv[ "avg_cadence" ] = val
@@ -10333,6 +12463,21 @@ fileprivate func rzfit_swift_value_dict_for_session( ptr : UnsafePointer<FIT_SES
       if x.sport == 1 { // running
          let val : Double = Double(x.max_cadence)
          rv[ "max_running_cadence" ] = val
+      }else if x.sport == 5 { // swimming
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_swimming_cadence" ] = val
+      }else if x.sport == 15 { // rowing
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_paddlesport_cadence" ] = val
+      }else if x.sport == 37 { // stand_up_paddleboarding
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_paddlesport_cadence" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_push_cadence" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_push_cadence" ] = val
       }else{
         let val : Double = Double(x.max_cadence)
         rv[ "max_cadence" ] = val
@@ -10497,10 +12642,32 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
       }else if x.sport == 37 { // stand_up_paddleboarding
          let val : Double = Double(x.total_cycles)
          rv[ "total_strokes" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_pushes" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.total_cycles)
+         rv[ "total_pushes" ] = val
       }else{
         let val : Double = Double(x.total_cycles)
         rv[ "total_cycles" ] = val
       }
+  }
+  if x.nec_lat != FIT_SINT32_INVALID  {
+    let val : Double = Double(x.nec_lat)
+    rv[ "nec_lat" ] = val
+  }
+  if x.nec_long != FIT_SINT32_INVALID  {
+    let val : Double = Double(x.nec_long)
+    rv[ "nec_long" ] = val
+  }
+  if x.swc_lat != FIT_SINT32_INVALID  {
+    let val : Double = Double(x.swc_lat)
+    rv[ "swc_lat" ] = val
+  }
+  if x.swc_long != FIT_SINT32_INVALID  {
+    let val : Double = Double(x.swc_long)
+    rv[ "swc_long" ] = val
   }
   if x.total_work != FIT_UINT32_INVALID  {
     let val : Double = Double(x.total_work)
@@ -10529,6 +12696,10 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
     // Array[1]
     let val : Double = (Double(x.time_in_power_zone)/Double(1000))
     rv[ "time_in_power_zone" ] = val
+  }
+  if x.active_time != FIT_UINT32_INVALID  {
+    let val : Double = (Double(x.active_time)/Double(1000))
+    rv[ "active_time" ] = val
   }
   if x.enhanced_avg_speed != FIT_UINT32_INVALID  {
     let val : Double = (Double(x.enhanced_avg_speed)/Double(1000))
@@ -10663,6 +12834,10 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
   if x.wkt_step_index != FIT_UINT16_INVALID  {
     rv[ "wkt_step_index_value" ] = rzfit_swift_value_from_message_index(x.wkt_step_index)
   }
+  if x.avg_swolf != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.avg_swolf)
+    rv[ "avg_swolf" ] = val
+  }
   if x.opponent_score != FIT_UINT16_INVALID  {
     let val : Double = Double(x.opponent_score)
     rv[ "opponent_score" ] = val
@@ -10723,6 +12898,18 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
     let val : Double = (Double(x.max_saturated_hemoglobin_percent)/Double(10))
     rv[ "max_saturated_hemoglobin_percent" ] = val
   }
+  if x.avg_strokes_per_length != FIT_UINT16_INVALID  {
+    let val : Double = (Double(x.avg_strokes_per_length)/Double(10))
+    rv[ "avg_strokes_per_length" ] = val
+  }
+  if x.front_gear_shift_count != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.front_gear_shift_count)
+    rv[ "front_gear_shift_count" ] = val
+  }
+  if x.rear_gear_shift_count != FIT_UINT16_INVALID  {
+    let val : Double = Double(x.rear_gear_shift_count)
+    rv[ "rear_gear_shift_count" ] = val
+  }
   if x.avg_vam != FIT_UINT16_INVALID  {
     let val : Double = (Double(x.avg_vam)/Double(1000))
     rv[ "avg_vam" ] = val
@@ -10739,6 +12926,21 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
       if x.sport == 1 { // running
          let val : Double = Double(x.avg_cadence)
          rv[ "avg_running_cadence" ] = val
+      }else if x.sport == 5 { // swimming
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_swimming_cadence" ] = val
+      }else if x.sport == 15 { // rowing
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_paddlesport_cadence" ] = val
+      }else if x.sport == 37 { // stand_up_paddleboarding
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_paddlesport_cadence" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_push_cadence" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.avg_cadence)
+         rv[ "avg_push_cadence" ] = val
       }else{
         let val : Double = Double(x.avg_cadence)
         rv[ "avg_cadence" ] = val
@@ -10748,6 +12950,21 @@ fileprivate func rzfit_swift_value_dict_for_lap( ptr : UnsafePointer<FIT_LAP_MES
       if x.sport == 1 { // running
          let val : Double = Double(x.max_cadence)
          rv[ "max_running_cadence" ] = val
+      }else if x.sport == 5 { // swimming
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_swimming_cadence" ] = val
+      }else if x.sport == 15 { // rowing
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_paddlesport_cadence" ] = val
+      }else if x.sport == 37 { // stand_up_paddleboarding
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_paddlesport_cadence" ] = val
+      }else if x.sport == 66 { // wheelchair_push_run
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_push_cadence" ] = val
+      }else if x.sport == 65 { // wheelchair_push_walk
+         let val : Double = Double(x.max_cadence)
+         rv[ "max_push_cadence" ] = val
       }else{
         let val : Double = Double(x.max_cadence)
         rv[ "max_cadence" ] = val
@@ -11498,6 +13715,27 @@ fileprivate func rzfit_swift_date_dict_for_training_file( ptr : UnsafePointer<FI
   if x.time_created != FIT_UINT32_INVALID  {
     let val : Date =  Date(timeIntervalSinceReferenceDate: Double(x.time_created)-347241600.0 )
     rv[ "time_created" ] = val
+  }
+  return rv
+}
+fileprivate func rzfit_swift_value_dict_for_battery( ptr : UnsafePointer<FIT_BATTERY_MESG>) -> [String:Double] {
+  var rv : [String:Double] = [:]
+  let x : FIT_BATTERY_MESG = ptr.pointee
+  if x.capacity != FIT_UINT8_INVALID  {
+    let val : Double = Double(x.capacity)
+    rv[ "capacity" ] = val
+  }
+  return rv
+}
+fileprivate func rzfit_swift_string_dict_for_battery( ptr : UnsafePointer<FIT_BATTERY_MESG>) -> [String:String] {
+  return [:]
+}
+fileprivate func rzfit_swift_date_dict_for_battery( ptr : UnsafePointer<FIT_BATTERY_MESG>) -> [String:Date] {
+  var rv : [String:Date] = [:]
+  let x : FIT_BATTERY_MESG = ptr.pointee
+  if x.timestamp != FIT_UINT32_INVALID  {
+    let val : Date =  Date(timeIntervalSinceReferenceDate: Double(x.timestamp)-347241600.0 )
+    rv[ "timestamp" ] = val
   }
   return rv
 }

@@ -502,6 +502,25 @@ typedef struct {
   FIT_UINT16 global_mesg_num;
   FIT_UINT8 num_fields;
   FIT_UINT8 fields[FIT_FIELD_DEF_SIZE *  3];
+} FIT_TRAINING_SETTINGS_MESG_DEF;
+
+static const FIT_TRAINING_SETTINGS_MESG_DEF training_settings_mesg_def = {
+  0, // reserved_1
+  FIT_ARCH_ENDIAN, // arch,
+  /* training_settings */13, // mesg_num,
+  3,
+  {
+    /* target_distance */31, (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
+    /* target_time */33,     (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
+    /* target_speed */32,    (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
+  }
+};
+typedef struct {
+  FIT_UINT8 reserved_1;
+  FIT_UINT8 arch;
+  FIT_UINT16 global_mesg_num;
+  FIT_UINT8 num_fields;
+  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE *  3];
 } FIT_DIVE_SETTINGS_MESG_DEF;
 
 static const FIT_DIVE_SETTINGS_MESG_DEF dive_settings_mesg_def = {
@@ -573,14 +592,14 @@ typedef struct {
   FIT_UINT8 arch;
   FIT_UINT16 global_mesg_num;
   FIT_UINT8 num_fields;
-  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE * 95];
+  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE * 101];
 } FIT_SESSION_MESG_DEF;
 
 static const FIT_SESSION_MESG_DEF session_mesg_def = {
   0, // reserved_1
   FIT_ARCH_ENDIAN, // arch,
   /* session */18, // mesg_num,
-  95,
+  101,
   {
     /* timestamp */253,                       (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
     /* start_time */2,                        (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
@@ -604,6 +623,7 @@ static const FIT_SESSION_MESG_DEF session_mesg_def = {
     /* time_in_cadence_zone */67,             (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
     /* time_in_power_zone */68,               (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
     /* avg_lap_time */69,                     (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
+    /* active_time */78,                      (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
     /* sport_profile_name */110,              (sizeof(FIT_STRING)*16), FIT_BASE_TYPE_STRING,   
     /* enhanced_avg_speed */124,              (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
     /* enhanced_max_speed */125,              (sizeof(FIT_UINT32)*1),  FIT_BASE_TYPE_UINT32,   
@@ -643,6 +663,8 @@ static const FIT_SESSION_MESG_DEF session_mesg_def = {
     /* max_neg_vertical_speed */63,           (sizeof(FIT_SINT16)*1),  FIT_BASE_TYPE_SINT16,   
     /* best_lap_index */70,                   (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* min_altitude */71,                     (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
+    /* avg_strokes_per_length */79,           (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
+    /* avg_swolf */80,                        (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* player_score */82,                     (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* opponent_score */83,                   (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* stroke_count */85,                     (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
@@ -652,6 +674,9 @@ static const FIT_SESSION_MESG_DEF session_mesg_def = {
     /* avg_vertical_oscillation */89,         (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* avg_stance_time_percent */90,          (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* avg_stance_time */91,                  (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
+    /* num_segment_laps */106,                (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
+    /* front_gear_shift_count */107,          (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
+    /* rear_gear_shift_count */108,           (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* avg_vam */139,                         (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* event */0,                             (sizeof(FIT_ENUM)*1),    FIT_BASE_TYPE_ENUM,     
     /* event_type */1,                        (sizeof(FIT_ENUM)*1),    FIT_BASE_TYPE_ENUM,     
@@ -684,14 +709,14 @@ typedef struct {
   FIT_UINT8 arch;
   FIT_UINT16 global_mesg_num;
   FIT_UINT8 num_fields;
-  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE * 84];
+  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE * 93];
 } FIT_LAP_MESG_DEF;
 
 static const FIT_LAP_MESG_DEF lap_mesg_def = {
   0, // reserved_1
   FIT_ARCH_ENDIAN, // arch,
   /* lap */19, // mesg_num,
-  84,
+  93,
   {
     /* timestamp */253,                       (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* start_time */2,                        (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
@@ -703,12 +728,17 @@ static const FIT_LAP_MESG_DEF lap_mesg_def = {
     /* total_timer_time */8,                  (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* total_distance */9,                    (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* total_cycles */10,                     (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
+    /* nec_lat */27,                          (sizeof(FIT_SINT32)*1), FIT_BASE_TYPE_SINT32,  
+    /* nec_long */28,                         (sizeof(FIT_SINT32)*1), FIT_BASE_TYPE_SINT32,  
+    /* swc_lat */29,                          (sizeof(FIT_SINT32)*1), FIT_BASE_TYPE_SINT32,  
+    /* swc_long */30,                         (sizeof(FIT_SINT32)*1), FIT_BASE_TYPE_SINT32,  
     /* total_work */41,                       (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* total_moving_time */52,                (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* time_in_hr_zone */57,                  (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* time_in_speed_zone */58,               (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* time_in_cadence_zone */59,             (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* time_in_power_zone */60,               (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
+    /* active_time */70,                      (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* enhanced_avg_speed */110,              (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* enhanced_max_speed */111,              (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
     /* enhanced_avg_altitude */112,           (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
@@ -743,6 +773,7 @@ static const FIT_LAP_MESG_DEF lap_mesg_def = {
     /* repetition_num */61,                   (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* min_altitude */62,                     (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* wkt_step_index */71,                   (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
+    /* avg_swolf */73,                        (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* opponent_score */74,                   (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* stroke_count */75,                     (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* zone_count */76,                       (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
@@ -756,6 +787,9 @@ static const FIT_LAP_MESG_DEF lap_mesg_def = {
     /* avg_saturated_hemoglobin_percent */87, (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* min_saturated_hemoglobin_percent */88, (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* max_saturated_hemoglobin_percent */89, (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
+    /* avg_strokes_per_length */90,           (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
+    /* front_gear_shift_count */96,           (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
+    /* rear_gear_shift_count */97,            (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* avg_vam */121,                         (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,  
     /* event */0,                             (sizeof(FIT_ENUM)*1),   FIT_BASE_TYPE_ENUM,    
     /* event_type */1,                        (sizeof(FIT_ENUM)*1),   FIT_BASE_TYPE_ENUM,    
@@ -982,6 +1016,24 @@ static const FIT_TRAINING_FILE_MESG_DEF training_file_mesg_def = {
     /* manufacturer */1,  (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* product */2,       (sizeof(FIT_UINT16)*1),  FIT_BASE_TYPE_UINT16,   
     /* type */0,          (sizeof(FIT_ENUM)*1),    FIT_BASE_TYPE_ENUM,     
+  }
+};
+typedef struct {
+  FIT_UINT8 reserved_1;
+  FIT_UINT8 arch;
+  FIT_UINT16 global_mesg_num;
+  FIT_UINT8 num_fields;
+  FIT_UINT8 fields[FIT_FIELD_DEF_SIZE *  2];
+} FIT_BATTERY_MESG_DEF;
+
+static const FIT_BATTERY_MESG_DEF battery_mesg_def = {
+  0, // reserved_1
+  FIT_ARCH_ENDIAN, // arch,
+  /* battery */104, // mesg_num,
+  2,
+  {
+    /* timestamp */253, (sizeof(FIT_UINT32)*1), FIT_BASE_TYPE_UINT32,  
+    /* capacity */2,    (sizeof(FIT_UINT8)*1),  FIT_BASE_TYPE_UINT8,   
   }
 };
 typedef struct {
@@ -1833,7 +1885,7 @@ static const FIT_HRV_MESG_DEF hrv_mesg_def = {
     /* time */0, (sizeof(FIT_UINT16)*1), FIT_BASE_TYPE_UINT16,
   }
 };
-FIT_UINT8 reference_mesg_defs_size = 66;
+FIT_UINT8 reference_mesg_defs_size = 68;
 FIT_CONST_MESG_DEF_PTR reference_mesg_defs[] = {
   (FIT_CONST_MESG_DEF_PTR) &file_id_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &file_creator_mesg_def,
@@ -1856,6 +1908,7 @@ FIT_CONST_MESG_DEF_PTR reference_mesg_defs[] = {
   (FIT_CONST_MESG_DEF_PTR) &cadence_zone_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &power_zone_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &met_zone_mesg_def,
+  (FIT_CONST_MESG_DEF_PTR) &training_settings_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &dive_settings_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &goal_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &activity_mesg_def,
@@ -1867,6 +1920,7 @@ FIT_CONST_MESG_DEF_PTR reference_mesg_defs[] = {
   (FIT_CONST_MESG_DEF_PTR) &device_info_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &device_aux_battery_info_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &training_file_mesg_def,
+  (FIT_CONST_MESG_DEF_PTR) &battery_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &weather_conditions_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &weather_alert_mesg_def,
   (FIT_CONST_MESG_DEF_PTR) &nmea_sentence_mesg_def,

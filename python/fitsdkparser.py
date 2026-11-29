@@ -179,7 +179,7 @@ class Type :
             for d in self.values:
                 if d['name'] != 'mask':
                     rv.append( '  if flag == {} {{ return "{}" }}'.format( d['value'], d['name'] ) )
-            rv.append( '  else {{ return "{}_\(flag)" }}'.format( self.name) )
+            rv.append( '  else {{ return "{}_\\(flag)" }}'.format( self.name) )
             rv.extend( [ '  }',
                          ''] )
         elif self.is_offset_value:
@@ -206,7 +206,7 @@ class Type :
               ] )
             for d in self.values:
                 rv.append( '    case {}: return "{}"'.format( d['value'], d['name'] ) )
-            rv.append( '    default: return "{}_\(input)"'.format( self.name) )
+            rv.append( '    default: return "{}_\\(input)"'.format( self.name) )
             rv.extend( [ '  }',
                          '}',
                         ''] )
@@ -278,9 +278,14 @@ class Type :
                '{',
                '   switch value {'
               ] )
+        # some types (ex: climbing grading scales) have numeric names that collide
+        # with values, keep first occurence only, which is what swift would match anyway
+        seen = set()
         for d in self.values:
-            rv.append( '    case "{}": return .string("{}")'.format( d['value'],d['name'] ) )
-            rv.append( '    case "{}": return .string("{}")'.format( d['name'],d['value'] ) )
+            for (key,result) in [ (d['value'],d['name']), (d['name'],d['value']) ]:
+                if str(key) not in seen:
+                    seen.add( str(key) )
+                    rv.append( '    case "{}": return .string("{}")'.format( key,result ) )
         rv.append( '   default: return .unknown'.format( self.objc_type() ) )
         rv.extend( [ '  }',
                      '}',
@@ -1067,7 +1072,7 @@ class Message:
         rv.append( '  switch field_num {' )
         for field in self.fields:
             rv.extend( field.swift_stmt_case_to_string(ctx,self ) )
-        rv.extend( [ '    default: return "{}_field_num_\(field_num)"'.format( self.name ),
+        rv.extend( [ '    default: return "{}_field_num_\\(field_num)"'.format( self.name ),
                      '  }',
                      '}'
                      ])
@@ -1326,11 +1331,35 @@ class Profile:
         self.focus_fields = fields
         self.parse_profile_excel()
 
+    @staticmethod
+    def normalize_rows(rows, numeric_cols):
+        '''
+        Newer Profile.xlsx (from github.com/garmin/fit-sdk-tools, >= 21.2xx) store every cell
+        as text: empty cells are '' and numbers are strings. Older ones used None and int/float.
+        Normalize to the old convention: '' -> None, and numeric strings -> int/float
+        but only in columns that are numeric, so value names like "1" stay strings.
+        '''
+        rv = []
+        for row in rows:
+            new_row = []
+            for idx,val in enumerate(row):
+                if isinstance(val,str):
+                    if val == '':
+                        val = None
+                    elif idx in numeric_cols:
+                        if re.fullmatch( r'-?[0-9]+', val ):
+                            val = int(val)
+                        elif re.fullmatch( r'-?[0-9]*\.[0-9]+', val ):
+                            val = float(val)
+                new_row.append( val )
+            rv.append( tuple(new_row) )
+        return rv
+
     def parse_profile_excel(self):
         logging.info( 'Parsing {}'.format( self.profile ) )
-            
+
         wb = openpyxl.load_workbook(filename=self.profile)
-        ws_types = list(wb['Types'].values)
+        ws_types = self.normalize_rows( list(wb['Types'].values), [TYP_COL_VALUE] )
         self.types = {}
         current = None
 
@@ -1354,7 +1383,8 @@ class Profile:
 
         logging.info( 'Read {} types'.format( len(self.types ) ) )
 
-        ws_messages = list(wb['Messages'].values)
+        ws_messages = self.normalize_rows( list(wb['Messages'].values),
+                                           [MSG_COL_FIELD_DEF, MSG_COL_SCALE, MSG_COL_OFFSET, MSG_COL_BITS, MSG_COL_ACCUMULATE, MSG_COL_EXAMPLE] )
         self.messages_columns = [x.strip() for x in list(ws_messages[0]) if x]
 
         for idx,col in enumerate(list(self.messages_columns)):
@@ -1632,7 +1662,7 @@ class Profile:
         rv.extend( [ '    default: break',
                      '  }',
                      '  // unknown type, or value out of range for the type',
-                     '  return "fit_type_\(fit_type)_\(val)"',
+                     '  return "fit_type_\\(fit_type)_\\(val)"',
                      '}' ] )
                      
         return rv
@@ -1690,7 +1720,7 @@ class Profile:
                     rv.append( '    case {}: return {}(field_num: field_num, strings: strings)'.format( t['value'], mesg.swift_fname_field_num_to_string() ) )
                 else:
                     rv.append( '    case {}: return {}(field_num: field_num)'.format( t['value'], mesg.swift_fname_field_num_to_string() ) )
-        rv.extend( [ '    default: return "mesg_num_\(mesg_num)_field_num_\(field_num)"',
+        rv.extend( [ '    default: return "mesg_num_\\(mesg_num)_field_num_\\(field_num)"',
                      '   }',
                      '}' ] )
         return rv
@@ -1783,8 +1813,12 @@ class Command :
             'import FitFileParserObjc'
         ]
 
-        if os.path.isfile( 'fitsdkversion.txt' ):
-            with open( 'fitsdkversion.txt', 'r' ) as vf:
+        # version file lives next to the profile, so it works when not run from the python directory
+        version_file = os.path.join( os.path.dirname( self.args.profile ), 'fitsdkversion.txt' )
+        if not os.path.isfile( version_file ):
+            logging.warning( 'Missing {}, FitFile.sdkVersion will not be generated'.format( version_file ) )
+        else:
+            with open( version_file, 'r' ) as vf:
                 version = vf.readline().rstrip()
             rv.extend( [
                 '',

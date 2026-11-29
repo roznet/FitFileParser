@@ -6,129 +6,137 @@
 extern void fit_set_reference_mesg_defs();
 
 typedef FIT_UINT16 FIT_MESG_NUM;
-#define FIT_MESG_NUM_INVALID                        FIT_UINT16_INVALID    
-#define FIT_MESG_NUM_FILE_ID                        ((FIT_MESG_NUM)0)     
-#define FIT_MESG_NUM_CAPABILITIES                   ((FIT_MESG_NUM)1)     
-#define FIT_MESG_NUM_DEVICE_SETTINGS                ((FIT_MESG_NUM)2)     
-#define FIT_MESG_NUM_USER_PROFILE                   ((FIT_MESG_NUM)3)     
-#define FIT_MESG_NUM_HRM_PROFILE                    ((FIT_MESG_NUM)4)     
-#define FIT_MESG_NUM_SDM_PROFILE                    ((FIT_MESG_NUM)5)     
-#define FIT_MESG_NUM_BIKE_PROFILE                   ((FIT_MESG_NUM)6)     
-#define FIT_MESG_NUM_ZONES_TARGET                   ((FIT_MESG_NUM)7)     
-#define FIT_MESG_NUM_HR_ZONE                        ((FIT_MESG_NUM)8)     
-#define FIT_MESG_NUM_POWER_ZONE                     ((FIT_MESG_NUM)9)     
-#define FIT_MESG_NUM_MET_ZONE                       ((FIT_MESG_NUM)10)    
-#define FIT_MESG_NUM_SPORT                          ((FIT_MESG_NUM)12)    
-#define FIT_MESG_NUM_GOAL                           ((FIT_MESG_NUM)15)    
-#define FIT_MESG_NUM_SESSION                        ((FIT_MESG_NUM)18)    
-#define FIT_MESG_NUM_LAP                            ((FIT_MESG_NUM)19)    
-#define FIT_MESG_NUM_RECORD                         ((FIT_MESG_NUM)20)    
-#define FIT_MESG_NUM_EVENT                          ((FIT_MESG_NUM)21)    
-#define FIT_MESG_NUM_DEVICE_INFO                    ((FIT_MESG_NUM)23)    
-#define FIT_MESG_NUM_WORKOUT                        ((FIT_MESG_NUM)26)    
-#define FIT_MESG_NUM_WORKOUT_STEP                   ((FIT_MESG_NUM)27)    
-#define FIT_MESG_NUM_SCHEDULE                       ((FIT_MESG_NUM)28)    
-#define FIT_MESG_NUM_WEIGHT_SCALE                   ((FIT_MESG_NUM)30)    
-#define FIT_MESG_NUM_COURSE                         ((FIT_MESG_NUM)31)    
-#define FIT_MESG_NUM_COURSE_POINT                   ((FIT_MESG_NUM)32)    
-#define FIT_MESG_NUM_TOTALS                         ((FIT_MESG_NUM)33)    
-#define FIT_MESG_NUM_ACTIVITY                       ((FIT_MESG_NUM)34)    
-#define FIT_MESG_NUM_SOFTWARE                       ((FIT_MESG_NUM)35)    
-#define FIT_MESG_NUM_FILE_CAPABILITIES              ((FIT_MESG_NUM)37)    
-#define FIT_MESG_NUM_MESG_CAPABILITIES              ((FIT_MESG_NUM)38)    
-#define FIT_MESG_NUM_FIELD_CAPABILITIES             ((FIT_MESG_NUM)39)    
-#define FIT_MESG_NUM_FILE_CREATOR                   ((FIT_MESG_NUM)49)    
-#define FIT_MESG_NUM_BLOOD_PRESSURE                 ((FIT_MESG_NUM)51)    
-#define FIT_MESG_NUM_SPEED_ZONE                     ((FIT_MESG_NUM)53)    
-#define FIT_MESG_NUM_MONITORING                     ((FIT_MESG_NUM)55)    
-#define FIT_MESG_NUM_TRAINING_FILE                  ((FIT_MESG_NUM)72)    
-#define FIT_MESG_NUM_HRV                            ((FIT_MESG_NUM)78)    
-#define FIT_MESG_NUM_ANT_RX                         ((FIT_MESG_NUM)80)    
-#define FIT_MESG_NUM_ANT_TX                         ((FIT_MESG_NUM)81)    
-#define FIT_MESG_NUM_ANT_CHANNEL_ID                 ((FIT_MESG_NUM)82)    
-#define FIT_MESG_NUM_LENGTH                         ((FIT_MESG_NUM)101)   
-#define FIT_MESG_NUM_MONITORING_INFO                ((FIT_MESG_NUM)103)   
-#define FIT_MESG_NUM_PAD                            ((FIT_MESG_NUM)105)   
-#define FIT_MESG_NUM_SLAVE_DEVICE                   ((FIT_MESG_NUM)106)   
-#define FIT_MESG_NUM_CONNECTIVITY                   ((FIT_MESG_NUM)127)   
-#define FIT_MESG_NUM_WEATHER_CONDITIONS             ((FIT_MESG_NUM)128)   
-#define FIT_MESG_NUM_WEATHER_ALERT                  ((FIT_MESG_NUM)129)   
-#define FIT_MESG_NUM_CADENCE_ZONE                   ((FIT_MESG_NUM)131)   
-#define FIT_MESG_NUM_HR                             ((FIT_MESG_NUM)132)   
-#define FIT_MESG_NUM_SEGMENT_LAP                    ((FIT_MESG_NUM)142)   
-#define FIT_MESG_NUM_MEMO_GLOB                      ((FIT_MESG_NUM)145)   
-#define FIT_MESG_NUM_SEGMENT_ID                     ((FIT_MESG_NUM)148)   
-#define FIT_MESG_NUM_SEGMENT_LEADERBOARD_ENTRY      ((FIT_MESG_NUM)149)   
-#define FIT_MESG_NUM_SEGMENT_POINT                  ((FIT_MESG_NUM)150)   
-#define FIT_MESG_NUM_SEGMENT_FILE                   ((FIT_MESG_NUM)151)   
-#define FIT_MESG_NUM_WORKOUT_SESSION                ((FIT_MESG_NUM)158)   
-#define FIT_MESG_NUM_WATCHFACE_SETTINGS             ((FIT_MESG_NUM)159)   
-#define FIT_MESG_NUM_GPS_METADATA                   ((FIT_MESG_NUM)160)   
-#define FIT_MESG_NUM_CAMERA_EVENT                   ((FIT_MESG_NUM)161)   
-#define FIT_MESG_NUM_TIMESTAMP_CORRELATION          ((FIT_MESG_NUM)162)   
-#define FIT_MESG_NUM_GYROSCOPE_DATA                 ((FIT_MESG_NUM)164)   
-#define FIT_MESG_NUM_ACCELEROMETER_DATA             ((FIT_MESG_NUM)165)   
-#define FIT_MESG_NUM_THREE_D_SENSOR_CALIBRATION     ((FIT_MESG_NUM)167)   
-#define FIT_MESG_NUM_VIDEO_FRAME                    ((FIT_MESG_NUM)169)   
-#define FIT_MESG_NUM_OBDII_DATA                     ((FIT_MESG_NUM)174)   
-#define FIT_MESG_NUM_NMEA_SENTENCE                  ((FIT_MESG_NUM)177)   
-#define FIT_MESG_NUM_AVIATION_ATTITUDE              ((FIT_MESG_NUM)178)   
-#define FIT_MESG_NUM_VIDEO                          ((FIT_MESG_NUM)184)   
-#define FIT_MESG_NUM_VIDEO_TITLE                    ((FIT_MESG_NUM)185)   
-#define FIT_MESG_NUM_VIDEO_DESCRIPTION              ((FIT_MESG_NUM)186)   
-#define FIT_MESG_NUM_VIDEO_CLIP                     ((FIT_MESG_NUM)187)   
-#define FIT_MESG_NUM_OHR_SETTINGS                   ((FIT_MESG_NUM)188)   
-#define FIT_MESG_NUM_EXD_SCREEN_CONFIGURATION       ((FIT_MESG_NUM)200)   
-#define FIT_MESG_NUM_EXD_DATA_FIELD_CONFIGURATION   ((FIT_MESG_NUM)201)   
-#define FIT_MESG_NUM_EXD_DATA_CONCEPT_CONFIGURATION ((FIT_MESG_NUM)202)   
-#define FIT_MESG_NUM_FIELD_DESCRIPTION              ((FIT_MESG_NUM)206)   
-#define FIT_MESG_NUM_DEVELOPER_DATA_ID              ((FIT_MESG_NUM)207)   
-#define FIT_MESG_NUM_MAGNETOMETER_DATA              ((FIT_MESG_NUM)208)   
-#define FIT_MESG_NUM_BAROMETER_DATA                 ((FIT_MESG_NUM)209)   
-#define FIT_MESG_NUM_ONE_D_SENSOR_CALIBRATION       ((FIT_MESG_NUM)210)   
-#define FIT_MESG_NUM_MONITORING_HR_DATA             ((FIT_MESG_NUM)211)   
-#define FIT_MESG_NUM_TIME_IN_ZONE                   ((FIT_MESG_NUM)216)   
-#define FIT_MESG_NUM_SET                            ((FIT_MESG_NUM)225)   
-#define FIT_MESG_NUM_STRESS_LEVEL                   ((FIT_MESG_NUM)227)   
-#define FIT_MESG_NUM_MAX_MET_DATA                   ((FIT_MESG_NUM)229)   
-#define FIT_MESG_NUM_DIVE_SETTINGS                  ((FIT_MESG_NUM)258)   
-#define FIT_MESG_NUM_DIVE_GAS                       ((FIT_MESG_NUM)259)   
-#define FIT_MESG_NUM_DIVE_ALARM                     ((FIT_MESG_NUM)262)   
-#define FIT_MESG_NUM_EXERCISE_TITLE                 ((FIT_MESG_NUM)264)   
-#define FIT_MESG_NUM_DIVE_SUMMARY                   ((FIT_MESG_NUM)268)   
-#define FIT_MESG_NUM_SPO2_DATA                      ((FIT_MESG_NUM)269)   
-#define FIT_MESG_NUM_SLEEP_LEVEL                    ((FIT_MESG_NUM)275)   
-#define FIT_MESG_NUM_JUMP                           ((FIT_MESG_NUM)285)   
-#define FIT_MESG_NUM_AAD_ACCEL_FEATURES             ((FIT_MESG_NUM)289)   
-#define FIT_MESG_NUM_BEAT_INTERVALS                 ((FIT_MESG_NUM)290)   
-#define FIT_MESG_NUM_RESPIRATION_RATE               ((FIT_MESG_NUM)297)   
-#define FIT_MESG_NUM_HSA_ACCELEROMETER_DATA         ((FIT_MESG_NUM)302)   
-#define FIT_MESG_NUM_HSA_STEP_DATA                  ((FIT_MESG_NUM)304)   
-#define FIT_MESG_NUM_HSA_SPO2_DATA                  ((FIT_MESG_NUM)305)   
-#define FIT_MESG_NUM_HSA_STRESS_DATA                ((FIT_MESG_NUM)306)   
-#define FIT_MESG_NUM_HSA_RESPIRATION_DATA           ((FIT_MESG_NUM)307)   
-#define FIT_MESG_NUM_HSA_HEART_RATE_DATA            ((FIT_MESG_NUM)308)   
-#define FIT_MESG_NUM_SPLIT                          ((FIT_MESG_NUM)312)   
-#define FIT_MESG_NUM_SPLIT_SUMMARY                  ((FIT_MESG_NUM)313)   
-#define FIT_MESG_NUM_HSA_BODY_BATTERY_DATA          ((FIT_MESG_NUM)314)   
-#define FIT_MESG_NUM_HSA_EVENT                      ((FIT_MESG_NUM)315)   
-#define FIT_MESG_NUM_CLIMB_PRO                      ((FIT_MESG_NUM)317)   
-#define FIT_MESG_NUM_TANK_UPDATE                    ((FIT_MESG_NUM)319)   
-#define FIT_MESG_NUM_TANK_SUMMARY                   ((FIT_MESG_NUM)323)   
-#define FIT_MESG_NUM_SLEEP_ASSESSMENT               ((FIT_MESG_NUM)346)   
-#define FIT_MESG_NUM_HRV_STATUS_SUMMARY             ((FIT_MESG_NUM)370)   
-#define FIT_MESG_NUM_HRV_VALUE                      ((FIT_MESG_NUM)371)   
-#define FIT_MESG_NUM_RAW_BBI                        ((FIT_MESG_NUM)372)   
-#define FIT_MESG_NUM_DEVICE_AUX_BATTERY_INFO        ((FIT_MESG_NUM)375)   
-#define FIT_MESG_NUM_HSA_GYROSCOPE_DATA             ((FIT_MESG_NUM)376)   
-#define FIT_MESG_NUM_CHRONO_SHOT_SESSION            ((FIT_MESG_NUM)387)   
-#define FIT_MESG_NUM_CHRONO_SHOT_DATA               ((FIT_MESG_NUM)388)   
-#define FIT_MESG_NUM_HSA_CONFIGURATION_DATA         ((FIT_MESG_NUM)389)   
-#define FIT_MESG_NUM_DIVE_APNEA_ALARM               ((FIT_MESG_NUM)393)   
-#define FIT_MESG_NUM_SKIN_TEMP_OVERNIGHT            ((FIT_MESG_NUM)398)   
-#define FIT_MESG_NUM_HSA_WRIST_TEMPERATURE_DATA     ((FIT_MESG_NUM)409)   
-#define FIT_MESG_NUM_MFG_RANGE_MIN                  ((FIT_MESG_NUM)0xFF00)
-#define FIT_MESG_NUM_MFG_RANGE_MAX                  ((FIT_MESG_NUM)0xFFFE)
+#define FIT_MESG_NUM_INVALID                             FIT_UINT16_INVALID    
+#define FIT_MESG_NUM_FILE_ID                             ((FIT_MESG_NUM)0)     
+#define FIT_MESG_NUM_CAPABILITIES                        ((FIT_MESG_NUM)1)     
+#define FIT_MESG_NUM_DEVICE_SETTINGS                     ((FIT_MESG_NUM)2)     
+#define FIT_MESG_NUM_USER_PROFILE                        ((FIT_MESG_NUM)3)     
+#define FIT_MESG_NUM_HRM_PROFILE                         ((FIT_MESG_NUM)4)     
+#define FIT_MESG_NUM_SDM_PROFILE                         ((FIT_MESG_NUM)5)     
+#define FIT_MESG_NUM_BIKE_PROFILE                        ((FIT_MESG_NUM)6)     
+#define FIT_MESG_NUM_ZONES_TARGET                        ((FIT_MESG_NUM)7)     
+#define FIT_MESG_NUM_HR_ZONE                             ((FIT_MESG_NUM)8)     
+#define FIT_MESG_NUM_POWER_ZONE                          ((FIT_MESG_NUM)9)     
+#define FIT_MESG_NUM_MET_ZONE                            ((FIT_MESG_NUM)10)    
+#define FIT_MESG_NUM_SPORT                               ((FIT_MESG_NUM)12)    
+#define FIT_MESG_NUM_TRAINING_SETTINGS                   ((FIT_MESG_NUM)13)    
+#define FIT_MESG_NUM_GOAL                                ((FIT_MESG_NUM)15)    
+#define FIT_MESG_NUM_SESSION                             ((FIT_MESG_NUM)18)    
+#define FIT_MESG_NUM_LAP                                 ((FIT_MESG_NUM)19)    
+#define FIT_MESG_NUM_RECORD                              ((FIT_MESG_NUM)20)    
+#define FIT_MESG_NUM_EVENT                               ((FIT_MESG_NUM)21)    
+#define FIT_MESG_NUM_DEVICE_INFO                         ((FIT_MESG_NUM)23)    
+#define FIT_MESG_NUM_WORKOUT                             ((FIT_MESG_NUM)26)    
+#define FIT_MESG_NUM_WORKOUT_STEP                        ((FIT_MESG_NUM)27)    
+#define FIT_MESG_NUM_SCHEDULE                            ((FIT_MESG_NUM)28)    
+#define FIT_MESG_NUM_WEIGHT_SCALE                        ((FIT_MESG_NUM)30)    
+#define FIT_MESG_NUM_COURSE                              ((FIT_MESG_NUM)31)    
+#define FIT_MESG_NUM_COURSE_POINT                        ((FIT_MESG_NUM)32)    
+#define FIT_MESG_NUM_TOTALS                              ((FIT_MESG_NUM)33)    
+#define FIT_MESG_NUM_ACTIVITY                            ((FIT_MESG_NUM)34)    
+#define FIT_MESG_NUM_SOFTWARE                            ((FIT_MESG_NUM)35)    
+#define FIT_MESG_NUM_FILE_CAPABILITIES                   ((FIT_MESG_NUM)37)    
+#define FIT_MESG_NUM_MESG_CAPABILITIES                   ((FIT_MESG_NUM)38)    
+#define FIT_MESG_NUM_FIELD_CAPABILITIES                  ((FIT_MESG_NUM)39)    
+#define FIT_MESG_NUM_FILE_CREATOR                        ((FIT_MESG_NUM)49)    
+#define FIT_MESG_NUM_BLOOD_PRESSURE                      ((FIT_MESG_NUM)51)    
+#define FIT_MESG_NUM_SPEED_ZONE                          ((FIT_MESG_NUM)53)    
+#define FIT_MESG_NUM_MONITORING                          ((FIT_MESG_NUM)55)    
+#define FIT_MESG_NUM_TRAINING_FILE                       ((FIT_MESG_NUM)72)    
+#define FIT_MESG_NUM_HRV                                 ((FIT_MESG_NUM)78)    
+#define FIT_MESG_NUM_ANT_RX                              ((FIT_MESG_NUM)80)    
+#define FIT_MESG_NUM_ANT_TX                              ((FIT_MESG_NUM)81)    
+#define FIT_MESG_NUM_ANT_CHANNEL_ID                      ((FIT_MESG_NUM)82)    
+#define FIT_MESG_NUM_LENGTH                              ((FIT_MESG_NUM)101)   
+#define FIT_MESG_NUM_MONITORING_INFO                     ((FIT_MESG_NUM)103)   
+#define FIT_MESG_NUM_BATTERY                             ((FIT_MESG_NUM)104)   
+#define FIT_MESG_NUM_PAD                                 ((FIT_MESG_NUM)105)   
+#define FIT_MESG_NUM_SLAVE_DEVICE                        ((FIT_MESG_NUM)106)   
+#define FIT_MESG_NUM_CONNECTIVITY                        ((FIT_MESG_NUM)127)   
+#define FIT_MESG_NUM_WEATHER_CONDITIONS                  ((FIT_MESG_NUM)128)   
+#define FIT_MESG_NUM_WEATHER_ALERT                       ((FIT_MESG_NUM)129)   
+#define FIT_MESG_NUM_CADENCE_ZONE                        ((FIT_MESG_NUM)131)   
+#define FIT_MESG_NUM_HR                                  ((FIT_MESG_NUM)132)   
+#define FIT_MESG_NUM_SEGMENT_LAP                         ((FIT_MESG_NUM)142)   
+#define FIT_MESG_NUM_MEMO_GLOB                           ((FIT_MESG_NUM)145)   
+#define FIT_MESG_NUM_SEGMENT_ID                          ((FIT_MESG_NUM)148)   
+#define FIT_MESG_NUM_SEGMENT_LEADERBOARD_ENTRY           ((FIT_MESG_NUM)149)   
+#define FIT_MESG_NUM_SEGMENT_POINT                       ((FIT_MESG_NUM)150)   
+#define FIT_MESG_NUM_SEGMENT_FILE                        ((FIT_MESG_NUM)151)   
+#define FIT_MESG_NUM_WORKOUT_SESSION                     ((FIT_MESG_NUM)158)   
+#define FIT_MESG_NUM_WATCHFACE_SETTINGS                  ((FIT_MESG_NUM)159)   
+#define FIT_MESG_NUM_GPS_METADATA                        ((FIT_MESG_NUM)160)   
+#define FIT_MESG_NUM_CAMERA_EVENT                        ((FIT_MESG_NUM)161)   
+#define FIT_MESG_NUM_TIMESTAMP_CORRELATION               ((FIT_MESG_NUM)162)   
+#define FIT_MESG_NUM_GYROSCOPE_DATA                      ((FIT_MESG_NUM)164)   
+#define FIT_MESG_NUM_ACCELEROMETER_DATA                  ((FIT_MESG_NUM)165)   
+#define FIT_MESG_NUM_THREE_D_SENSOR_CALIBRATION          ((FIT_MESG_NUM)167)   
+#define FIT_MESG_NUM_VIDEO_FRAME                         ((FIT_MESG_NUM)169)   
+#define FIT_MESG_NUM_OBDII_DATA                          ((FIT_MESG_NUM)174)   
+#define FIT_MESG_NUM_NMEA_SENTENCE                       ((FIT_MESG_NUM)177)   
+#define FIT_MESG_NUM_AVIATION_ATTITUDE                   ((FIT_MESG_NUM)178)   
+#define FIT_MESG_NUM_VIDEO                               ((FIT_MESG_NUM)184)   
+#define FIT_MESG_NUM_VIDEO_TITLE                         ((FIT_MESG_NUM)185)   
+#define FIT_MESG_NUM_VIDEO_DESCRIPTION                   ((FIT_MESG_NUM)186)   
+#define FIT_MESG_NUM_VIDEO_CLIP                          ((FIT_MESG_NUM)187)   
+#define FIT_MESG_NUM_OHR_SETTINGS                        ((FIT_MESG_NUM)188)   
+#define FIT_MESG_NUM_EXD_SCREEN_CONFIGURATION            ((FIT_MESG_NUM)200)   
+#define FIT_MESG_NUM_EXD_DATA_FIELD_CONFIGURATION        ((FIT_MESG_NUM)201)   
+#define FIT_MESG_NUM_EXD_DATA_CONCEPT_CONFIGURATION      ((FIT_MESG_NUM)202)   
+#define FIT_MESG_NUM_FIELD_DESCRIPTION                   ((FIT_MESG_NUM)206)   
+#define FIT_MESG_NUM_DEVELOPER_DATA_ID                   ((FIT_MESG_NUM)207)   
+#define FIT_MESG_NUM_MAGNETOMETER_DATA                   ((FIT_MESG_NUM)208)   
+#define FIT_MESG_NUM_BAROMETER_DATA                      ((FIT_MESG_NUM)209)   
+#define FIT_MESG_NUM_ONE_D_SENSOR_CALIBRATION            ((FIT_MESG_NUM)210)   
+#define FIT_MESG_NUM_MONITORING_HR_DATA                  ((FIT_MESG_NUM)211)   
+#define FIT_MESG_NUM_TIME_IN_ZONE                        ((FIT_MESG_NUM)216)   
+#define FIT_MESG_NUM_SET                                 ((FIT_MESG_NUM)225)   
+#define FIT_MESG_NUM_STRESS_LEVEL                        ((FIT_MESG_NUM)227)   
+#define FIT_MESG_NUM_MAX_MET_DATA                        ((FIT_MESG_NUM)229)   
+#define FIT_MESG_NUM_DIVE_SETTINGS                       ((FIT_MESG_NUM)258)   
+#define FIT_MESG_NUM_DIVE_GAS                            ((FIT_MESG_NUM)259)   
+#define FIT_MESG_NUM_DIVE_ALARM                          ((FIT_MESG_NUM)262)   
+#define FIT_MESG_NUM_EXERCISE_TITLE                      ((FIT_MESG_NUM)264)   
+#define FIT_MESG_NUM_DIVE_SUMMARY                        ((FIT_MESG_NUM)268)   
+#define FIT_MESG_NUM_SPO2_DATA                           ((FIT_MESG_NUM)269)   
+#define FIT_MESG_NUM_SLEEP_LEVEL                         ((FIT_MESG_NUM)275)   
+#define FIT_MESG_NUM_JUMP                                ((FIT_MESG_NUM)285)   
+#define FIT_MESG_NUM_AAD_ACCEL_FEATURES                  ((FIT_MESG_NUM)289)   
+#define FIT_MESG_NUM_BEAT_INTERVALS                      ((FIT_MESG_NUM)290)   
+#define FIT_MESG_NUM_RESPIRATION_RATE                    ((FIT_MESG_NUM)297)   
+#define FIT_MESG_NUM_HSA_ACCELEROMETER_DATA              ((FIT_MESG_NUM)302)   
+#define FIT_MESG_NUM_HSA_STEP_DATA                       ((FIT_MESG_NUM)304)   
+#define FIT_MESG_NUM_HSA_SPO2_DATA                       ((FIT_MESG_NUM)305)   
+#define FIT_MESG_NUM_HSA_STRESS_DATA                     ((FIT_MESG_NUM)306)   
+#define FIT_MESG_NUM_HSA_RESPIRATION_DATA                ((FIT_MESG_NUM)307)   
+#define FIT_MESG_NUM_HSA_HEART_RATE_DATA                 ((FIT_MESG_NUM)308)   
+#define FIT_MESG_NUM_SPLIT                               ((FIT_MESG_NUM)312)   
+#define FIT_MESG_NUM_SPLIT_SUMMARY                       ((FIT_MESG_NUM)313)   
+#define FIT_MESG_NUM_HSA_BODY_BATTERY_DATA               ((FIT_MESG_NUM)314)   
+#define FIT_MESG_NUM_HSA_EVENT                           ((FIT_MESG_NUM)315)   
+#define FIT_MESG_NUM_CLIMB_PRO                           ((FIT_MESG_NUM)317)   
+#define FIT_MESG_NUM_TANK_UPDATE                         ((FIT_MESG_NUM)319)   
+#define FIT_MESG_NUM_TANK_SUMMARY                        ((FIT_MESG_NUM)323)   
+#define FIT_MESG_NUM_SLEEP_ASSESSMENT                    ((FIT_MESG_NUM)346)   
+#define FIT_MESG_NUM_TSB_SONAR_MESSAGE_EVENT             ((FIT_MESG_NUM)364)   
+#define FIT_MESG_NUM_TSB_SETTINGS                        ((FIT_MESG_NUM)365)   
+#define FIT_MESG_NUM_TSB_DIVER_CONFIG                    ((FIT_MESG_NUM)366)   
+#define FIT_MESG_NUM_HRV_STATUS_SUMMARY                  ((FIT_MESG_NUM)370)   
+#define FIT_MESG_NUM_HRV_VALUE                           ((FIT_MESG_NUM)371)   
+#define FIT_MESG_NUM_RAW_BBI                             ((FIT_MESG_NUM)372)   
+#define FIT_MESG_NUM_DEVICE_AUX_BATTERY_INFO             ((FIT_MESG_NUM)375)   
+#define FIT_MESG_NUM_HSA_GYROSCOPE_DATA                  ((FIT_MESG_NUM)376)   
+#define FIT_MESG_NUM_CHRONO_SHOT_SESSION                 ((FIT_MESG_NUM)387)   
+#define FIT_MESG_NUM_CHRONO_SHOT_DATA                    ((FIT_MESG_NUM)388)   
+#define FIT_MESG_NUM_HSA_CONFIGURATION_DATA              ((FIT_MESG_NUM)389)   
+#define FIT_MESG_NUM_DIVE_APNEA_ALARM                    ((FIT_MESG_NUM)393)   
+#define FIT_MESG_NUM_SKIN_TEMP_OVERNIGHT                 ((FIT_MESG_NUM)398)   
+#define FIT_MESG_NUM_HSA_WRIST_TEMPERATURE_DATA          ((FIT_MESG_NUM)409)   
+#define FIT_MESG_NUM_NAP_EVENT                           ((FIT_MESG_NUM)412)   
+#define FIT_MESG_NUM_SLEEP_DISRUPTION_SEVERITY_PERIOD    ((FIT_MESG_NUM)470)   
+#define FIT_MESG_NUM_SLEEP_DISRUPTION_OVERNIGHT_SEVERITY ((FIT_MESG_NUM)471)   
+#define FIT_MESG_NUM_MFG_RANGE_MIN                       ((FIT_MESG_NUM)0xFF00)
+#define FIT_MESG_NUM_MFG_RANGE_MAX                       ((FIT_MESG_NUM)0xFFFE)
 
 typedef FIT_UINT8 FIT_FIT_BASE_TYPE;
 #define FIT_FIT_BASE_TYPE_INVALID FIT_UINT8_INVALID       
@@ -372,6 +380,12 @@ typedef struct {
 } FIT_MET_ZONE_MESG;
 
 typedef struct {
+  FIT_UINT32 target_distance; // 
+  FIT_UINT32 target_time; // 
+  FIT_UINT16 target_speed; // 
+} FIT_TRAINING_SETTINGS_MESG;
+
+typedef struct {
   FIT_STRING name[16]; // 
   FIT_ENUM heart_rate_source_type; // source_type
   FIT_UINT8 heart_rate_source; // 
@@ -427,6 +441,7 @@ typedef struct {
   FIT_UINT32 time_in_cadence_zone[1]; // 
   FIT_UINT32 time_in_power_zone[1]; // 
   FIT_UINT32 avg_lap_time; // 
+  FIT_UINT32 active_time; // 
   FIT_STRING sport_profile_name[16]; // 
   FIT_UINT32 enhanced_avg_speed; // 
   FIT_UINT32 enhanced_max_speed; // 
@@ -466,6 +481,8 @@ typedef struct {
   FIT_SINT16 max_neg_vertical_speed; // 
   FIT_UINT16 best_lap_index; // 
   FIT_UINT16 min_altitude; // 
+  FIT_UINT16 avg_strokes_per_length; // 
+  FIT_UINT16 avg_swolf; // 
   FIT_UINT16 player_score; // 
   FIT_UINT16 opponent_score; // 
   FIT_UINT16 stroke_count[1]; // 
@@ -475,6 +492,9 @@ typedef struct {
   FIT_UINT16 avg_vertical_oscillation; // 
   FIT_UINT16 avg_stance_time_percent; // 
   FIT_UINT16 avg_stance_time; // 
+  FIT_UINT16 num_segment_laps; // 
+  FIT_UINT16 front_gear_shift_count; // 
+  FIT_UINT16 rear_gear_shift_count; // 
   FIT_UINT16 avg_vam; // 
   FIT_ENUM event; // event
   FIT_ENUM event_type; // event_type
@@ -513,12 +533,17 @@ typedef struct {
   FIT_UINT32 total_timer_time; // 
   FIT_UINT32 total_distance; // 
   FIT_UINT32 total_cycles; // 
+  FIT_SINT32 nec_lat; // 
+  FIT_SINT32 nec_long; // 
+  FIT_SINT32 swc_lat; // 
+  FIT_SINT32 swc_long; // 
   FIT_UINT32 total_work; // 
   FIT_UINT32 total_moving_time; // 
   FIT_UINT32 time_in_hr_zone[1]; // 
   FIT_UINT32 time_in_speed_zone[1]; // 
   FIT_UINT32 time_in_cadence_zone[1]; // 
   FIT_UINT32 time_in_power_zone[1]; // 
+  FIT_UINT32 active_time; // 
   FIT_UINT32 enhanced_avg_speed; // 
   FIT_UINT32 enhanced_max_speed; // 
   FIT_UINT32 enhanced_avg_altitude; // 
@@ -553,6 +578,7 @@ typedef struct {
   FIT_UINT16 repetition_num; // 
   FIT_UINT16 min_altitude; // 
   FIT_UINT16 wkt_step_index; // message_index
+  FIT_UINT16 avg_swolf; // 
   FIT_UINT16 opponent_score; // 
   FIT_UINT16 stroke_count[1]; // 
   FIT_UINT16 zone_count[1]; // 
@@ -566,6 +592,9 @@ typedef struct {
   FIT_UINT16 avg_saturated_hemoglobin_percent[1]; // 
   FIT_UINT16 min_saturated_hemoglobin_percent[1]; // 
   FIT_UINT16 max_saturated_hemoglobin_percent[1]; // 
+  FIT_UINT16 avg_strokes_per_length; // 
+  FIT_UINT16 front_gear_shift_count; // 
+  FIT_UINT16 rear_gear_shift_count; // 
   FIT_UINT16 avg_vam; // 
   FIT_ENUM event; // event
   FIT_ENUM event_type; // event_type
@@ -715,6 +744,11 @@ typedef struct {
   FIT_UINT16 product; // 
   FIT_ENUM type; // file
 } FIT_TRAINING_FILE_MESG;
+
+typedef struct {
+  FIT_UINT32 timestamp; // 
+  FIT_UINT8 capacity; // 
+} FIT_BATTERY_MESG;
 
 typedef struct {
   FIT_UINT32 timestamp; // 
