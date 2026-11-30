@@ -116,3 +116,19 @@ final class DecodingFixesTests: XCTestCase {
         }
     }
 }
+
+extension DecodingFixesTests {
+    // MARK: - messages larger than 254 bytes
+
+    /// The message buffer was FIT_MESG_SIZE = 254 bytes, and .generic dropped every field past
+    /// it: the 275 byte session of sample.fit lost min_temperature and
+    /// total_anaerobic_training_effect. Garmin: 19 and 0.0 (sample.fit), 4 and 0.0 (large.fit).
+    func testLargeMessagesKeepTrailingFields() throws {
+        for (name, temperature) in [("sample.fit", 19.0), ("large.fit", 4.0)] {
+            let fit = try parse(name, .generic)
+            let session = try XCTUnwrap(fit.messages(forMessageType: .session).first, name)
+            XCTAssertEqual(number(session.interpretedField(key: "min_temperature")), temperature, name)
+            XCTAssertEqual(number(session.interpretedField(key: "total_anaerobic_training_effect")), 0, name)
+        }
+    }
+}

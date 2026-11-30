@@ -60,9 +60,9 @@ public class FitDevDataParser {
     }
 
     /// Give `fit_convert` the buffer it fills with the developer data of each message.
-    func initState(_ state: inout FIT_CONVERT_STATE) {
-        state.dev_data_buffer = devDataBuffer
-        state.dev_data_buffer_size = FIT_UINT16(FitDevDataParser.devDataBufferSize)
+    func initState(_ state: UnsafeMutablePointer<FIT_CONVERT_STATE>) {
+        state.pointee.dev_data_buffer = devDataBuffer
+        state.pointee.dev_data_buffer_size = FIT_UINT16(FitDevDataParser.devDataBufferSize)
     }
 
     /// Record a `field_description` message, in the layout of its generated struct (in

@@ -23,7 +23,10 @@
 #include "fit.h"
 #include "rzfit_c_reference_mesg.h"
 
-#define FIT_MESG_SIZE       254
+// local patch: a message can be 255 fields of 255 bytes. 254 (the SDK default, enough for the
+// generated structs) made .generic drop every field past byte 254 of larger messages, like the
+// 275 byte sessions of recent watches. The state is large: allocate it on the heap.
+#define FIT_MESG_SIZE       65535
 #define FIT_MESG_DEF_SIZE   278
 // A definition message declares its number of fields in one byte, so 255 is the most a file can
 // define. The table must hold that many: the generic (raw_mesg) path keeps every field from the file,

@@ -67,20 +67,23 @@ public class FitFile {
     /// Main constructor  that will parse the fit file and organize all the data in swift structures
     /// - Parameter data: data in fit format
     public init( data : Data, parsingType : ParsingType = .fast){
-        var state : FIT_CONVERT_STATE = FIT_CONVERT_STATE()
+        // FIT_CONVERT_STATE holds a 64 KB message buffer: keep it off the stack
+        let state = UnsafeMutablePointer<FIT_CONVERT_STATE>.allocate(capacity: 1)
+        UnsafeMutableRawPointer(state).initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<FIT_CONVERT_STATE>.size)
+        defer { state.deallocate() }
         var convert_return : FIT_CONVERT_RETURN = FIT_CONVERT_CONTINUE
         
         let dev_parser = FitDevDataParser(knownUnits: rzfit_swift_known_units())
         
         fit_set_reference_mesg_defs()
         
-        FitConvert_Init(&state, FIT_TRUE)
-        dev_parser.initState(&state)
+        FitConvert_Init(state, FIT_TRUE)
+        dev_parser.initState(state)
         switch parsingType {
         case .fast:
-            state.raw_mesg = 0;
+            state.pointee.raw_mesg = 0;
         case .generic:
-            state.raw_mesg = 1;
+            state.pointee.raw_mesg = 1;
         }
         
         var bldmsg : [FitMessage] = []
@@ -94,21 +97,21 @@ public class FitFile {
             data.withUnsafeBytes({ (ptrBuffer: UnsafeRawBufferPointer) in
                 if let ptr = ptrBuffer.baseAddress {
                     repeat {
-                        convert_return = FitConvert_Read(&state, ptr, FIT_UINT32(data.count))
+                        convert_return = FitConvert_Read(state, ptr, FIT_UINT32(data.count))
                         
                         switch convert_return {
                         case FIT_CONVERT_MESSAGE_AVAILABLE:
-                            let mesg = FitConvert_GetMessageNumber(&state)
+                            let mesg = FitConvert_GetMessageNumber(state)
                             if !bldmsgnum.contains(mesg){
                                 bldmsgnum.insert(mesg)
                                 bldmsgnumorder.append(mesg)
                             }
-                            if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(&state) {
+                            if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(state) {
                                 if( mesg == FitMessageType.field_description){
-                                    if state.raw_mesg == 1 {
+                                    if state.pointee.raw_mesg == 1 {
                                         // raw mode keeps the fields in file order: rebuild the struct
                                         var desc = FIT_FIELD_DESCRIPTION_MESG()
-                                        if fit_interp_to_reference(&state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
+                                        if fit_interp_to_reference(state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
                                             dev_parser.recordDeveloperField(desc)
                                         }
                                     } else {
@@ -120,17 +123,17 @@ public class FitFile {
                                         devnative = _devnative
                                     }
                                 }
-                                if( state.raw_mesg == 1){
-                                    if interp.interpret(&state){
+                                if( state.pointee.raw_mesg == 1){
+                                    if interp.interpret(state){
                                         let fmesg = interp.build_fit_message()
-                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: &state), units: devunits, native: devnative)
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }
                                 }else{
                                     if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
                                     {
-                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: &state), units: devunits, native: devnative)
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }
