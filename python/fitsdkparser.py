@@ -702,7 +702,7 @@ class Field:
                     logging.error( 'bug missing field {}.{}'.format( self.name, r.name ))
                 for (onefield, oneval) in zip( r.reference_field, r.reference_field_value ):
                     ref_type_obj = message.type_for_field(ctx,onefield)
-                    formula = self.swift_expr_formula(ctx)
+                    formula = self.swift_expr_formula(ctx, scaled_as=r)
                     if r.is_value:
                         something_done = True
                         rv.append('      {} x.{} == {} {{ // {}'.format( if_statement, onefield, ref_type_obj.value_for_string(oneval), oneval ))
@@ -918,16 +918,19 @@ class Field:
                 
         return rv
 
-    def swift_expr_formula(self,ctx):
+    def swift_expr_formula(self,ctx,scaled_as=None):
+        """The value of this field in Swift. scaled_as: the sub-field whose scale and offset
+        apply (a sub-field has its own, ex: duration_time is duration_value / 1000)."""
         if self.is_array and self.array_size > 1:
             formula = 'Double(x.{}.0)'.format(self.name)
         else:
             formula = 'Double(x.{})'.format(self.name)
+        source = scaled_as if scaled_as is not None else self
         # ignore scale that are multi field ex: compressed_speed_distance = 100,16
-        if self.scale and ',' not in str(self.scale) and float(self.scale) != 1.0:
-            formula = '({}/Double({}))'.format( formula, self.scale )
-        if self.offset and float(self.offset) != 0.0:
-            formula += '-Double({})'.format(self.offset)
+        if source.scale and ',' not in str(source.scale) and float(source.scale) != 1.0:
+            formula = '({}/Double({}))'.format( formula, source.scale )
+        if source.offset and ',' not in str(source.offset) and float(source.offset) != 0.0:
+            formula += '-Double({})'.format(source.offset)
         return formula
                             
 class Message:

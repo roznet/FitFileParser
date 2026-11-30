@@ -271,7 +271,7 @@ extension FitFileParserSwiftTests {
 extension FitFileParserSwiftTests {
     /// Developer fields are decoded with each message's own definition, matched to their
     /// field_description by developer data index and field number, as the Garmin SDKs do.
-    /// devfields_synthetic.fit (scripts/make-devfields-sample.py) has two applications, record
+    /// devfields_synthetic.fit (scripts/make-synthetic-samples.py) has two applications, record
     /// developer fields in another order than their descriptions with a string first, a record
     /// without developer data, and a uint32 above 2^31. Values checked with the Garmin Python SDK.
     func testDeveloperFieldsByDefinition() {

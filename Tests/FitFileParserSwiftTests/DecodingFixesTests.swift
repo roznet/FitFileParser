@@ -208,3 +208,37 @@ extension DecodingFixesTests {
         }
     }
 }
+
+extension DecodingFixesTests {
+    // MARK: - arrays and sub-fields (arrays_synthetic.fit, scripts/make-synthetic-samples.py)
+
+    /// Enum arrays kept only their last valid element (set.category gave "squat"), and an
+    /// invalid element inside a numeric array was dropped, shifting the positions after it.
+    /// Garmin: category [deadlift, None, squat], category_subtype [0, None, 25],
+    /// time_in_hr_zone [1.0, None, 2.5, 0.0], hr_zone_high_boundary [100, None, 150, None].
+    func testArraysKeepPositionsAndNames() throws {
+        let fit = try parse("arrays_synthetic.fit", .generic)
+        let set = try XCTUnwrap(fit.messages(forMessageType: .set).first)
+        XCTAssertEqual(set.interpretedField(key: "category")?.name, "deadlift||squat")
+        XCTAssertEqual(set.interpretedField(key: "category_subtype")?.name, "0||25")
+        let zone = try XCTUnwrap(fit.messages(forMessageType: .time_in_zone).first)
+        XCTAssertEqual(zone.interpretedField(key: "time_in_hr_zone")?.name, "1||2.5|0")
+        // trailing invalid elements are dropped
+        XCTAssertEqual(zone.interpretedField(key: "hr_zone_high_boundary")?.name, "100||150")
+    }
+
+    /// A sub-field has its own scale: duration_time is duration_value / 1000. Neither mode
+    /// applied it (600000 "s"); .generic also needs the reference field (duration_type), which
+    /// comes after duration_value in this file. Garmin: 600 s.
+    func testSubFieldScaleWithLaterReference() throws {
+        for mode in [FitFile.ParsingType.fast, .generic] {
+            let fit = try parse("arrays_synthetic.fit", mode)
+            let step = try XCTUnwrap(fit.messages(forMessageType: .workout_step).first, "\(mode)")
+            XCTAssertEqual(step.interpretedField(key: "duration_time")?.valueUnit?.value, 600, "\(mode)")
+            XCTAssertEqual(step.interpretedField(key: "duration_time")?.valueUnit?.unit, "s", "\(mode)")
+        }
+        // and in a real file, where duration_type comes first
+        let real = try parse("2023-01-13_heartratef.fit", .fast)
+        XCTAssertEqual(real.messages(forMessageType: .workout_step).first?.interpretedField(key: "duration_time")?.valueUnit?.value, 600)
+    }
+}

@@ -127,6 +127,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         bool added_double = false;
         bool added_string = false;
         bool added_date   = false;
+        bool typed_array_field = false;
 
         if( base_type_num==7){ // String
             const char * start = (const char*)mesg_buf;
@@ -155,11 +156,17 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
             // each with scale and offset applied. Invalid elements are skipped.
             bool is_array = convert->fields[field].size > base_type_size;
             bool in_array_string = false;
+            // arrays of typed values (enums): the raw values are joined "a|b|c" and named in
+            // swift (string_is_array); before, only the last valid element was kept
+            bool typed_array = false;
+            FIT_UINT32 array_string_index = FIT_UINT32_INVALID;
+            int last_element = -1;
             // a byte array is one value (an id): invalid only if every byte is 0xFF
             bool all_bytes_invalid = true;
 
             for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size)
             {
+                bool element_typed = false;
                 if( is_array ){
                     // added_double only says whether this element decoded to a double
                     added_double = false;
@@ -199,6 +206,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                                 fields->string_values[ fields->string_count ] = val;
                                 fields->string_types[ fields->string_count ] = field_info.fit_type;
                                 added_string = true;
+                                element_typed = true;
                             }else{
                                 fields->double_values[ fields->double_count ] = (double)val;
                                 added_double = true;
@@ -226,6 +234,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                                 fields->string_values[ fields->string_count ] = val;
                                 fields->string_types[ fields->string_count ] = field_info.fit_type;
                                 added_string = true;
+                                element_typed = true;
                             }else{
                                 fields->double_values[ fields->double_count ] = (double)val;
                                 added_double = true;
@@ -259,6 +268,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                                 fields->string_values[ fields->string_count ] = val;
                                 fields->string_types[ fields->string_count ] = field_info.fit_type;
                                 added_string = true;
+                                element_typed = true;
                             }else{
                                 fields->double_values[ fields->double_count ] = (double)val;
                                 added_double = true;
@@ -315,33 +325,49 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         break;
                     }
                 }
-                // Arrays of dates or enums are not joined: the last valid element is kept.
-                if( is_array && added_double){
-                    double element = fields->double_values[fields->double_count];
-                    if( field_info.scale != FIT_SCALE_NONE){
-                        element /= (double) field_info.scale;
-                        if( field_info.offset != FIT_OFFSET_NONE ){
-                            element -= (double)field_info.offset;
-                        }
-                    }
+                // Numeric and enum arrays are joined as "a|b|c". An invalid element leaves its
+                // slot empty ("a||c") so positions are kept; trailing invalid ones are dropped.
+                // Date arrays keep the last valid element.
+                if( is_array && (added_double || element_typed) ){
                     char formatted[32];
-                    fit_interp_format_double(formatted, sizeof(formatted), element);
-                    if( in_array_string ){
-                        fit_interp_dynamic_append(interp, "|", 1);
+                    if( element_typed ){
+                        // raw value, named in swift
+                        snprintf(formatted, sizeof(formatted), "%u", (unsigned int)fields->string_values[ fields->string_count ]);
                     }else{
+                        double element = fields->double_values[fields->double_count];
+                        if( field_info.scale != FIT_SCALE_NONE){
+                            element /= (double) field_info.scale;
+                            if( field_info.offset != FIT_OFFSET_NONE ){
+                                element -= (double)field_info.offset;
+                            }
+                        }
+                        fit_interp_format_double(formatted, sizeof(formatted), element);
+                    }
+                    int element_index = field_size / base_type_size;
+                    if( !in_array_string ){
                         in_array_string = true;
-                        fields->string_values[ fields->string_count ] = fit_interp_dynamic_begin(interp);
-                        fields->string_types[ fields->string_count ] = FIT_TYPE_DYNAMIC_STRING;
+                        typed_array = element_typed;
+                        array_string_index = fit_interp_dynamic_begin(interp);
+                    }
+                    // one separator per position: before the first valid element, one for each
+                    // skipped position; after it, one for each position since the last valid one
+                    int separators = last_element < 0 ? element_index : element_index - last_element;
+                    for( int k = 0; k < separators; k++ ){
+                        fit_interp_dynamic_append(interp, "|", 1);
                     }
                     fit_interp_dynamic_append(interp, formatted, strlen(formatted));
-                    // In array we are converting doubles into strings
+                    last_element = element_index;
+                    // In array we are converting values into strings
                     added_double = false;
                 }
                 if( in_array_string ){
+                    fields->string_values[ fields->string_count ] = array_string_index;
+                    fields->string_types[ fields->string_count ] = typed_array ? field_info.fit_type : FIT_TYPE_DYNAMIC_STRING;
                     added_string = true;
                 }
                 mesg_buf += base_type_size;
             }
+            typed_array_field = typed_array;
             if( base_type_num == 13 && all_bytes_invalid ){
                 // every byte 0xFF: the field is invalid
                 if( in_array_string ){
@@ -353,18 +379,14 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         }
         if( added_double ){
             if( fields->double_count < FIT_MAX_FIELD_COUNT ){
-                if( field_info.scale != FIT_SCALE_NONE){
-                    fields->double_values[ fields->double_count ] /= (double) field_info.scale;
-                    if( field_info.offset != FIT_OFFSET_NONE ){
-                        fields->double_values[ fields->double_count ] -= (double)field_info.offset;
-                    }
-                }
+                // scale and offset are applied once the whole message is read (below)
                 fields->double_fields[ fields->double_count ] = field_num;
                 fields->double_count++;
             }
         }
         else if( added_string ){
             if( fields->string_count < FIT_MAX_FIELD_COUNT ){
+                fields->string_is_array[ fields->string_count ] = typed_array_field;
                 fields->string_fields[ fields->string_count ] = field_num;
                 fields->string_count++;
             }
@@ -382,6 +404,18 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
             FIT_UINT16 field_num = fields->string_fields[ field ];
             FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, fields );
             fields->string_types[ field ] = field_info.fit_type;
+        }
+    }
+    // Scale and offset, with the field info of the complete message: a sub-field depends on
+    // another field (duration_time is duration_value / 1000 when duration_type is time), which
+    // may come later in the message
+    for (FIT_UINT8 i = 0; i < fields->double_count; i++){
+        FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, fields->double_fields[ i ], fields );
+        if( field_info.scale != FIT_SCALE_NONE){
+            fields->double_values[ i ] /= (double) field_info.scale;
+            if( field_info.offset != FIT_OFFSET_NONE ){
+                fields->double_values[ i ] -= (double)field_info.offset;
+            }
         }
     }
     return FIT_TRUE;

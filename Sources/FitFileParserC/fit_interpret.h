@@ -35,6 +35,9 @@ typedef struct {
     double date_values[FIT_INTERP_MAX_FIELD]; // seconds since 2001-01-01 UTC (Foundation reference date)
     FIT_UINT32 string_values[FIT_INTERP_MAX_FIELD];
     FIT_UINT8 string_types[FIT_INTERP_MAX_FIELD];
+    // 1 if the string is an array of typed values: string_values is then a dynamic string of
+    // raw values "a|b|c" (empty slot for an invalid element), to name with string_types
+    FIT_UINT8 string_is_array[FIT_INTERP_MAX_FIELD];
 
 }FIT_INTERP_FIELD;
 

@@ -76,6 +76,7 @@ final class FitInterpretMesg {
 
         let string_values_lookup = lookup(\FIT_INTERP_FIELD.string_values, FIT_UINT32.self)
         let string_types_lookup = lookup(\FIT_INTERP_FIELD.string_types, FIT_UINT8.self)
+        let string_is_array_lookup = lookup(\FIT_INTERP_FIELD.string_is_array, FIT_UINT8.self)
         let double_values_lookup = lookup(\FIT_INTERP_FIELD.double_values, Double.self)
         let date_values_lookup = lookup(\FIT_INTERP_FIELD.date_values, TimeInterval.self)
 
@@ -97,6 +98,27 @@ final class FitInterpretMesg {
             }
         }
 
+        // String field i: a string from the file or a numeric array (dynamic string), an
+        // array of typed values (raw values "a|b|c" to name, empty slots stay empty), or a
+        // typed value
+        func setString(_ field: String, _ i: Int) {
+            let fit_type : FIT_UINT8 = string_types_lookup[i]
+            let val : FIT_UINT32 = string_values_lookup[i]
+            if fit_type == FIT_TYPE_DYNAMIC_STRING {
+                strings[field] = self.dynamicString(Int(val))
+            } else if string_is_array_lookup[i] == 1 {
+                strings[field] = self.dynamicString(Int(val))
+                    .split(separator: "|", omittingEmptySubsequences: false)
+                    .map { raw -> String in
+                        guard let v = FIT_UINT32(raw) else { return "" }
+                        return rzfit_swift_string_for_type(fit_type: fit_type, val: v)
+                    }
+                    .joined(separator: "|")
+            } else {
+                setTyped(field, fit_type, val)
+            }
+        }
+
         var incomplete : [Int] = []
         for ii  in 0..<string_count{
             let i = Int(ii)
@@ -104,14 +126,7 @@ final class FitInterpretMesg {
                                                         field_num: string_fields_lookup[i],
                                                         strings: strings)
             if field != "__INCOMPLETE__" {
-                let fit_type : FIT_UINT8 = string_types_lookup[i]
-                let val : FIT_UINT32 = string_values_lookup[i]
-                if fit_type == FIT_TYPE_DYNAMIC_STRING {
-                    let str : String = self.dynamicString(Int(val))
-                    strings[field] = str
-                }else{
-                    setTyped(field, fit_type, val)
-                }
+                setString(field, i)
             }
             else{
                 incomplete.append( i )
@@ -122,10 +137,7 @@ final class FitInterpretMesg {
                                                         field_num: string_fields_lookup[i],
                                                         strings: strings)
             if field != "__INCOMPLETE__" {
-                let fit_type : FIT_UINT8 = string_types_lookup[i]
-                let val : FIT_UINT32 = string_values_lookup[i]
-                // we know it can't be dynamic string if in incomplete
-                setTyped(field, fit_type, val)
+                setString(field, i)
             }
         }
         
