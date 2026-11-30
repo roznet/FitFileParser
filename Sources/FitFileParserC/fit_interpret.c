@@ -65,6 +65,15 @@ static FIT_UINT32 fit_interp_dynamic_begin( FIT_INTERP_STATE * interp ){
     return index;
 }
 
+/// Drop the last dynamic string started (a field that turns out to be invalid).
+static void fit_interp_dynamic_cancel( FIT_INTERP_STATE * interp ){
+    if( interp->dynamic_count == 0 || interp->dynamic_count > FIT_INTERP_MAX_FIELD ){
+        return;
+    }
+    interp->dynamic_count--;
+    interp->dynamic_used = interp->dynamic_offsets[interp->dynamic_count];
+}
+
 /// Append bytes to the last dynamic string started.
 static void fit_interp_dynamic_append( FIT_INTERP_STATE * interp, const char * bytes, size_t length ){
     if( interp->dynamic_count == 0 || interp->dynamic_count > FIT_INTERP_MAX_FIELD ){
@@ -133,16 +142,21 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                 mesg_buf += base_type_size;
             }
 
-            // decoded in swift: invalid UTF-8 gives "", as NSString did
-            fields->string_values[ fields->string_count ] = fit_interp_dynamic_begin(interp);
-            fields->string_types[ fields->string_count ] = FIT_TYPE_DYNAMIC_STRING;
-            fit_interp_dynamic_append(interp, start, use_size);
-            added_string = true;
+            // an empty string is the FIT invalid string: no field
+            if( use_size > 0 ){
+                // decoded in swift: invalid UTF-8 gives "", as NSString did
+                fields->string_values[ fields->string_count ] = fit_interp_dynamic_begin(interp);
+                fields->string_types[ fields->string_count ] = FIT_TYPE_DYNAMIC_STRING;
+                fit_interp_dynamic_append(interp, start, use_size);
+                added_string = true;
+            }
         }else{
             // More than one element: numeric values are joined as "a|b|c" in a dynamic string,
             // each with scale and offset applied. Invalid elements are skipped.
             bool is_array = convert->fields[field].size > base_type_size;
             bool in_array_string = false;
+            // a byte array is one value (an id): invalid only if every byte is 0xFF
+            bool all_bytes_invalid = true;
 
             for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size)
             {
@@ -152,7 +166,6 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                 }
                 switch( base_type_num ){
                     case 1:
-                    case 13://Byte
                     {
                         FIT_SINT8 val;
                         memcpy(&val, mesg_buf, sizeof(val));
@@ -162,13 +175,26 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         }
                         break;
                     }
-                    case 0: // FIT_ENUM is FIT_UINT8
-                    case 2: // FIT_UINT8
-                    case 10: // FIT_UINT8Z (flag but same size)
+                    case 13://Byte: unsigned (it was read as a sint8)
                     {
                         FIT_UINT8 val;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        if( val != FIT_UINT8_INVALID ){
+                        if( val != FIT_BYTE_INVALID ){
+                            all_bytes_invalid = false;
+                        }
+                        if( val != FIT_BYTE_INVALID || is_array ){
+                            fields->double_values[fields->double_count] = (double)val;
+                            added_double = true;
+                        }
+                        break;
+                    }
+                    case 0: // FIT_ENUM is FIT_UINT8
+                    case 2: // FIT_UINT8
+                    case 10: // FIT_UINT8Z: same size, but invalid is 0
+                    {
+                        FIT_UINT8 val;
+                        memcpy(&val, mesg_buf, sizeof(val));
+                        if( base_type_num == 10 ? val != FIT_UINT8Z_INVALID : val != FIT_UINT8_INVALID ){
                             if( field_info.fit_type != FIT_TYPE_NONE){
                                 fields->string_values[ fields->string_count ] = val;
                                 fields->string_types[ fields->string_count ] = field_info.fit_type;
@@ -191,11 +217,11 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         break;
                     }
                     case 4:
-                    case 11: // FIT_UINT16Z (flag but same size)
+                    case 11: // FIT_UINT16Z: same size, but invalid is 0
                     {
                         FIT_UINT16 val;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        if( val != FIT_UINT16_INVALID ){
+                        if( base_type_num == 11 ? val != FIT_UINT16Z_INVALID : val != FIT_UINT16_INVALID ){
                             if( field_info.fit_type != FIT_TYPE_NONE){
                                 fields->string_values[ fields->string_count ] = val;
                                 fields->string_types[ fields->string_count ] = field_info.fit_type;
@@ -218,11 +244,11 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         break;
                     }
                     case 6:
-                    case 12: // FIT_UINT32Z (flag but same size)
+                    case 12: // FIT_UINT32Z: same size, but invalid is 0
                     {
                         FIT_UINT32 val;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        if( val != FIT_UINT32_INVALID ){
+                        if( base_type_num == 12 ? val != FIT_UINT32Z_INVALID : val != FIT_UINT32_INVALID ){
                             if( (field_info.fit_flag & FIT_FLAG_DATE) == FIT_FLAG_DATE){
                                 // Fit file are in seconds since UTC 00:00 Dec 31 1989 = -347241600
                                 double ti = (double)val - 347241600;
@@ -278,11 +304,11 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         break;
                     }
                     case 15:
-                    case 16: // FIT_UINT64Z (flag, note no type of size 64)
+                    case 16: // FIT_UINT64Z: same size, but invalid is 0
                     {
                         FIT_UINT64 val;
                         memcpy(&val, mesg_buf, sizeof(val));
-                        if( val != FIT_UINT64_INVALID){
+                        if( base_type_num == 16 ? val != FIT_UINT64Z_INVALID : val != FIT_UINT64_INVALID){
                             fields->double_values[ fields->double_count ] = (double)val;
                             added_double = true;
                         }
@@ -315,6 +341,14 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                     added_string = true;
                 }
                 mesg_buf += base_type_size;
+            }
+            if( base_type_num == 13 && all_bytes_invalid ){
+                // every byte 0xFF: the field is invalid
+                if( in_array_string ){
+                    fit_interp_dynamic_cancel(interp);
+                }
+                added_double = false;
+                added_string = false;
             }
         }
         if( added_double ){

@@ -1532,6 +1532,29 @@ class Profile:
         return rv
 
 
+    def swift_fname_type_to_value(self):
+        return 'rzfit_swift_value_for_type'
+
+    def swift_func_type_to_value(self):
+        # Masked types (message_index, left_right_balance) carry a flag and a value, offset
+        # types (workout_hr, workout_power) a unit and a value: the value, as .fast gives it in
+        # <field>_value or <field>, so .generic can give the same. nil for other types.
+        rv = [ '/// For masked and offset types, the value part of `val` and whether the type is an offset',
+               '/// type (then the string from rzfit_swift_string_for_type is the unit). nil for other types.',
+               'func {}(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> (value: Double, offset: Bool)? {{'.format( self.swift_fname_type_to_value() ),
+               '  switch fit_type {'
+               ]
+        for k in self.ordered_types():
+            t = self.types[k]
+            if t.is_masked_value or t.is_offset_value:
+                rv.append( '     case {}: if let v = {}(exactly: val) {{ return ({}( v ), {}) }}'.format(
+                    t.type_num, t.objc_type(), t.swift_fname_to_value(), 'true' if t.is_offset_value else 'false' ) )
+        rv.extend( [ '    default: break',
+                     '  }',
+                     '  return nil',
+                     '}' ] )
+        return rv
+
     def swift_fname_reverse_value(self):
         return 'rzfit_swift_reverse_value'
         
@@ -1704,6 +1727,7 @@ class Command :
         rv.extend( self.context.swift_func_build_mesg() )
         rv.extend( self.context.swift_unit_functions() )
         rv.extend( self.context.swift_func_type_to_string() )
+        rv.extend( self.context.swift_func_type_to_value() )
         rv.extend( mesg_num.swift_func_from_string(fileprivate=False) )
         rv.extend( mesg_num.swift_func_to_string(fileprivate=False) )
         

@@ -1377,6 +1377,19 @@ func rzfit_swift_string_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Str
   // unknown type, or value out of range for the type
   return "fit_type_\(fit_type)_\(val)"
 }
+/// For masked and offset types, the value part of `val` and whether the type is an offset
+/// type (then the string from rzfit_swift_string_for_type is the unit). nil for other types.
+func rzfit_swift_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> (value: Double, offset: Bool)? {
+  switch fit_type {
+     case 8: if let v = FIT_UINT16(exactly: val) { return (rzfit_swift_value_from_message_index( v ), false) }
+     case 67: if let v = FIT_UINT32(exactly: val) { return (rzfit_swift_value_from_workout_hr( v ), true) }
+     case 68: if let v = FIT_UINT32(exactly: val) { return (rzfit_swift_value_from_workout_power( v ), true) }
+     case 76: if let v = FIT_UINT8(exactly: val) { return (rzfit_swift_value_from_left_right_balance( v ), false) }
+     case 77: if let v = FIT_UINT16(exactly: val) { return (rzfit_swift_value_from_left_right_balance_100( v ), false) }
+    default: break
+  }
+  return nil
+}
 public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
 {
    switch input {

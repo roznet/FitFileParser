@@ -79,6 +79,24 @@ final class FitInterpretMesg {
         let double_values_lookup = lookup(\FIT_INTERP_FIELD.double_values, Double.self)
         let date_values_lookup = lookup(\FIT_INTERP_FIELD.date_values, TimeInterval.self)
 
+        // A typed value as .fast gives it: the name, and for masked types (message_index,
+        // left_right_balance) the masked value in <field>_value; for offset types (workout_hr,
+        // workout_power) the value in <field> and the unit name in <field>_unit
+        func setTyped(_ field: String, _ fit_type: FIT_UINT8, _ val: FIT_UINT32) {
+            let name = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
+            if let typed = rzfit_swift_value_for_type(fit_type: fit_type, val: val) {
+                if typed.offset {
+                    doubles[field] = typed.value
+                    strings[field + "_unit"] = name
+                } else {
+                    strings[field] = name
+                    doubles[field + "_value"] = typed.value
+                }
+            } else {
+                strings[field] = name
+            }
+        }
+
         var incomplete : [Int] = []
         for ii  in 0..<string_count{
             let i = Int(ii)
@@ -92,7 +110,7 @@ final class FitInterpretMesg {
                     let str : String = self.dynamicString(Int(val))
                     strings[field] = str
                 }else{
-                    strings[field] = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
+                    setTyped(field, fit_type, val)
                 }
             }
             else{
@@ -107,7 +125,7 @@ final class FitInterpretMesg {
                 let fit_type : FIT_UINT8 = string_types_lookup[i]
                 let val : FIT_UINT32 = string_values_lookup[i]
                 // we know it can't be dynamic string if in incomplete
-                strings[field] = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
+                setTyped(field, fit_type, val)
             }
         }
         

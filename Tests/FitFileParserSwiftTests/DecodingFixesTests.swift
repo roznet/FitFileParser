@@ -132,3 +132,79 @@ extension DecodingFixesTests {
         }
     }
 }
+
+extension DecodingFixesTests {
+    // MARK: - masked and offset types
+
+    /// Masked types gave only the flag name in .generic ("message_index_0" for every lap).
+    /// Now <field>_value holds the masked value, as in .fast. Garmin: laps 0...11, and
+    /// time_in_zone references lap 0...11 then session 0.
+    func testMaskedTypesGiveValue() throws {
+        for mode in [FitFile.ParsingType.fast, .generic] {
+            let fit = try parse("running.fit", mode)
+            let laps = fit.messages(forMessageType: .lap)
+            XCTAssertEqual(laps.map { number($0.interpretedField(key: "message_index_value")) }, (0..<12).map { Double($0) }, "\(mode)")
+        }
+        let fit = try parse("running.fit", .generic)
+        let zones = fit.messages(forMessageType: .time_in_zone)
+        XCTAssertEqual(zones.map { number($0.interpretedField(key: "reference_index_value")) }, (0..<13).map { Double($0 == 12 ? 0 : $0) })
+        XCTAssertEqual(zones.last?.interpretedField(key: "reference_mesg")?.name, "session")
+
+        // left_right_balance: Garmin lap 37621 = right flag + 4853, record 228 = right flag + 100
+        let balance = try parse("leftrightbalancetest.fit", .generic)
+        let lap = try XCTUnwrap(balance.messages(forMessageType: .lap).first)
+        XCTAssertEqual(lap.interpretedField(key: "left_right_balance")?.name, "right")
+        XCTAssertEqual(number(lap.interpretedField(key: "left_right_balance_value")), 4853)
+        let record = balance.messages(forMessageType: .record)[8]
+        XCTAssertEqual(number(record.interpretedField(key: "left_right_balance_value")), 100)
+    }
+
+    /// Offset types (workout_hr: above 100 is bpm + 100) gave only the unit name in .generic.
+    /// Now the value and <field>_unit, as in .fast. Garmin raw 240 and 260: 140 and 160 bpm.
+    func testOffsetTypesGiveValueAndUnit() throws {
+        for mode in [FitFile.ParsingType.fast, .generic] {
+            let fit = try parse("2023-01-13_heartratef.fit", mode)
+            let step = try XCTUnwrap(fit.messages(forMessageType: .workout_step).first, "\(mode)")
+            XCTAssertEqual(number(step.interpretedField(key: "custom_target_heart_rate_low")), 140, "\(mode)")
+            XCTAssertEqual(number(step.interpretedField(key: "custom_target_heart_rate_high")), 160, "\(mode)")
+            XCTAssertEqual(step.interpretedField(key: "custom_target_heart_rate_high_unit")?.name, "bpm", "\(mode)")
+        }
+    }
+
+    // MARK: - invalid values and base types
+
+    /// The z types (uint8z, uint16z, uint32z, uint64z) are invalid at 0, not 0xFF: .generic
+    /// reported serial_number, ant_device_number... as 0. Garmin: device 0 serial 3970455303,
+    /// devices 1 to 6 none.
+    func testZTypesInvalidAtZero() throws {
+        let fit = try parse("running.fit", .generic)
+        let devices = fit.messages(forMessageType: .device_info)
+        XCTAssertEqual(number(devices[0].interpretedField(key: "serial_number")), 3970455303)
+        for (i, device) in devices.enumerated() {
+            XCTAssertNotEqual(number(device.interpretedField(key: "serial_number")), 0, "device \(i)")
+            XCTAssertNotEqual(number(device.interpretedField(key: "ant_device_number")), 0, "device \(i)")
+        }
+    }
+
+    /// The byte base type is unsigned (it was read as sint8), and a byte array is invalid only
+    /// when every byte is 0xFF. Garmin application_id: 102, 10, 88, ..., 143, ..., 139, 109, 201, 15.
+    func testByteArraysUnsigned() throws {
+        let fit = try parse("running.fit", .generic)
+        let id = try XCTUnwrap(fit.messages(forMessageType: .developer_data_id).first)
+        XCTAssertEqual(id.interpretedField(key: "application_id")?.name, "102|10|88|30|83|1|70|12|143|47|3|76|139|109|201|15")
+        // developer_id is all 0xFF: invalid
+        XCTAssertNil(id.interpretedField(key: "developer_id"))
+    }
+
+    /// An empty string is the FIT invalid string: no field, as with the Garmin SDK.
+    func testEmptyStringsDropped() throws {
+        for name in ["running.fit", "gearstest.fit", "2023-01-13_heartratef.fit"] {
+            let fit = try parse(name, .generic)
+            for message in fit.messages {
+                for (key, field) in message.interpretedFields() {
+                    XCTAssertNotEqual(field.name, "", "\(name) \(message.messageTypeDescription ?? "") \(key)")
+                }
+            }
+        }
+    }
+}
