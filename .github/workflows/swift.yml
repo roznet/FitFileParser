@@ -90,3 +90,22 @@ jobs:
           done
         done
         exit $status
+
+  # Our decoding must agree with the official Garmin FIT Python SDK on every sample, field by
+  # field, beyond the conventions listed in scripts/garmin-crosscheck.py.
+  crosscheck:
+    needs: static
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: fitjson-linux-x86_64
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Compare with the Garmin FIT SDK
+      run: |
+        chmod +x fitjson-linux-x86_64
+        python -m pip install -r python/requirements.txt
+        PYTHON=python scripts/crosscheck.sh --fitjson ./fitjson-linux-x86_64

@@ -117,22 +117,37 @@ Checked on 2026-11-29 with the Garmin FIT Python SDK 21.221 (`garmin-fit-sdk`, i
 | `a8bd834` | Developer units only picked up once some message had developer data (`running.fit`: none) | same commit |
 | `a8bd834` | uint32 developer values above 2^31 negative, uint64 read as signed; `dev_data_sizes` a `FIT_UINT8` (stream lost if a message's developer data exceeds 255 bytes) | — |
 
-On the samples, after these fixes, about 1.3 million values agree with Garmin.
+Fixed after that, with a test each in `DecodingFixesTests` (`.generic` unless noted):
 
-**Still different, not fixed yet** (all pre-existing, in `.generic`; counts over the 13 samples):
-
-| Issue | Example | Impact |
+| Commit | Issue | Garmin |
 |---|---|---|
-| Messages larger than `FIT_MESG_SIZE` (254 bytes) lose the fields past it | session of `sample.fit` (275 bytes), `large.fit` (278): no `total_anaerobic_training_effect`, `min_temperature` | silent data loss on recent watches; health-mcp uses those fields |
-| Masked types give the flag, not the value | every lap/set/split `message_index` reads `message_index_0`; `time_in_zone.reference_index` too; `left_right_balance` reads `right` (Garmin 228) | `fitjson` needs lap/split indexes and `time_in_zone` references; `.fast` already emits `<field>_value` |
-| z-type invalid (0) not dropped | `serial_number`, `ant_device_number`, `ant_transmission_type` = 0 (241 values) | wrong 0 values |
-| `byte` base type read as signed | `application_id` has negative bytes, `developer_id` is -1s | wrong ids |
-| Enum and date arrays keep only the last element | `set.category` = `squat`, Garmin `deadlift, deadlift, squat` | strength `sets` in `fitjson` |
-| Sub-field scale not applied | `workout_step.duration_time` 600000 (ms), Garmin 600 s | |
-| Offset/unit sub-fields | `custom_target_heart_rate_high` reads `bpm`, Garmin 260 (160 bpm + 100 offset) | |
-| Invalid elements dropped from arrays (positions shift) | `power_zone_high_boundary` trailing invalids gone | positions only matter if one in the middle is invalid |
-| Empty strings reported | `""` for invalid strings (FIT invalid is an empty string) | noise |
-| Developer string fields skipped | synthetic `Label` | `FitMessage` stores developer values as doubles |
+| `f35ed3f` | Messages larger than `FIT_MESG_SIZE` (254 bytes) lost the fields past it: the 275 byte session of `sample.fit` had no `total_anaerobic_training_effect`, `min_temperature`. Now 65535, with the convert state on the heap | 0.0, 19 °C |
+| `25b4d38` | Masked types gave only the flag (every lap `message_index_0`): `<field>_value` now has the value, as in `.fast`; offset types (`workout_hr`) gave only the unit: `<field>` has the value, `<field>_unit` the unit | laps 0…11; 240 → 140 bpm |
+| `25b4d38` | z types (uint8z…uint64z) are invalid at 0, not 0xFF (`serial_number` 0) | dropped |
+| `25b4d38` | `byte` read as signed (`application_id` had negative bytes); a byte array is invalid only if all 0xFF | 143, 139… |
+| `25b4d38` | Empty strings (the FIT invalid string) reported as `""` | dropped |
+| `da07fb9` | Enum arrays kept only the last element (`set.category` = `squat`) | deadlift, deadlift, squat |
+| `da07fb9` | An invalid element inside an array left no slot, shifting the positions after it: now an empty slot (`100\|\|150`) | [100, None, 150] |
+| `da07fb9` | Sub-field scale not applied, in both modes (`duration_time` 600000 "s"); `.generic` also needed the reference field, which can come later in the message | 600 s |
+
+**Cross-check as a test.** `scripts/crosscheck.sh` builds `fitjson` and runs `scripts/garmin-crosscheck.py` on the samples (and `$FITFILEPARSER_PRIVATE_SAMPLES` if set). It exits 1 on any value that differs, or is only on one side, beyond the named conventions, and the CI `crosscheck` job runs it on the static binary.
+- On 2026-11-30, all 13 samples agree: about 1.3 million values equal, plus about 9,000 that differ only by convention.
+- With the code from before these fixes (`bacae00`) every file failed, so the check does catch these bugs.
+- Needs `garmin-fit-sdk` (`python/requirements.txt`, pinned to 21.221.0; install it into `venv/` at the repo root).
+
+Conventions on our side, accepted by the cross-check:
+- unknown enum values named `<type>_<n>`
+- the sub-field only, without the main field
+- developer fields under their native name
+- masked types as flag name + `_value`, offset types as value + `_unit`
+- named `field_description` fields
+- the first string of a string array
+- invalid developer values dropped
+
+Still not supported:
+- developer string fields (developer values are numbers)
+- date arrays keep only their last valid element
+- `.fast` keeps only element 0 of arrays and has no struct for some messages (`set`, `time_in_zone`, `split`); use `.generic` for those
 
 ## Findings from Phase 1 (pre-existing, now pinned by the goldens)
 

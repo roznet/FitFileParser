@@ -71,13 +71,13 @@ Swift FitFile.init(data:parsingType:)
   - In `.generic`, `field_description` is rebuilt with `fit_interp_to_reference`, because raw mode keeps fields in file order.
   - `devfields_synthetic.fit` (`scripts/make-devfields-sample.py`) pins this.
 - **Invalid floats are compared as bits** (all bits set). The value is a NaN, so `!=` never filtered it.
-- **`.generic` still differs from the Garmin SDK.** `scripts/garmin-crosscheck.py` compares the two, field by field. Open differences are listed in [Linux Port](./linux-port.md) ("Review against the Garmin SDK"):
-  - messages larger than `FIT_MESG_SIZE` lose their trailing fields
-  - masked types (`message_index`, `left_right_balance`) lose their value
-  - z-type invalids are not dropped
-  - `byte` is read as signed
-  - enum arrays keep one element
-  - sub-field scales are not applied
+- **`.generic` agrees with the Garmin SDK.** `scripts/crosscheck.sh` (CI job `crosscheck`) compares every field of every sample with the Garmin FIT Python SDK, and fails on any difference beyond named conventions. The fixes and conventions are listed in [Linux Port](./linux-port.md) ("Review against the Garmin SDK"). In the interpreter this means:
+  - `FIT_MESG_SIZE` is 65535: raw messages are kept whole.
+  - Invalid values follow the FIT spec: z types at 0, and `byte` is unsigned and invalid only if all 0xFF.
+  - Empty strings are dropped.
+  - Scale and offset are applied once the message is read, so sub-fields whose reference comes later get the right scale.
+  - Arrays: numeric and enum arrays are joined `a|b|c`, with an empty slot for an invalid element. Enums are named in Swift (`string_is_array`).
+  - Masked and offset types also give `<field>_value` / `<field>_unit`, as `.fast` does (`rzfit_swift_value_for_type`).
 
 ## References
 
