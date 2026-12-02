@@ -60,7 +60,7 @@ Swift FitFile.init(data:parsingType:)
 - **Bounds come from the file, not the profile.**
   - A definition can declare up to 255 fields of up to 255 bytes.
   - `fit_convert` keeps a `FIT_MAX_FIELD_COUNT` (255) field table per local message and skips fields once it is full.
-  - In generic (`raw_mesg`) mode it skips any field whose data would go past the `FIT_MESG_SIZE` (254) message buffer.
+  - In generic (`raw_mesg`) mode it skips any field whose data would go past the `FIT_MESG_SIZE` (65535) message buffer. No message is that large; the check is a safety net.
   - `FIT_INTERP_MAX_FIELD` must stay larger than `FIT_MAX_FIELD_COUNT`, because the interpreter writes at `*_count` before checking it.
   - `testOversizedDefinitionsDoNotOverflow` covers this; run it with `swift test --sanitize=address` after touching `fit_convert.c` or `fit_interpret.c`.
 - Generated `rzfit_c_reference_mesg.c` has `_Static_assert`s that every message struct fits in `FIT_MESG_SIZE` (session is 248 bytes at 21.222). A profile update that breaks this fails the build; raise `FIT_MESG_SIZE` then.

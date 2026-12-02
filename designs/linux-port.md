@@ -2,7 +2,9 @@
 
 > Plan to build and run FitFileParser on Linux, keeping the iOS/macOS Swift API, and to ship a static `fitjson` binary for the ConnectStats server.
 
-Status: Phases 1 and 2 done on branch `linux-port` (not pushed), rebased on main `27419d0`. No Objective-C is left; the package builds and passes all tests on macOS and Linux, with byte-identical golden outputs, and a static musl `fitjson` runs in `php:8-cli`. Phase 3 (`fitjson activity`) not started. Not yet done: CI has not run (branch not pushed), no droplet benchmark.
+Status: Phases 1 and 2 done on branch `linux-port` (draft PR #17), rebased on main `27419d0`. No Objective-C is left. The package builds and passes all tests on macOS and Linux (x86_64 and arm64) with identical golden outputs. CI builds a static musl `fitjson` for both architectures and checks it in `php:8-cli`. Not done: the droplet benchmark, and Phase 3 (`fitjson activity`).
+
+To be released as 2.0.0, because decoded values change, the `FitFileParserObjc` module is gone and `FitDevDataParser` lost public methods. ConnectStats follows `1.5.0 ..< 2.0.0`, so it only moves when its requirement is changed.
 
 ## Phase 2 results
 
@@ -13,14 +15,14 @@ Status: Phases 1 and 2 done on branch `linux-port` (not pushed), rebased on main
 | `f924aa4` | Generator emits plain C (`rzfit_c_field_info.c`, `rzfit_c_reference_mesg.c/.h`), NSString tables dropped (13.5k → 3k lines) | identical |
 | `237a9a4` | Interpreter in C (`fit_interpret.c`), SDK core `.m` → `.c`; no Objective-C left | identical |
 | `814d5f2` | CoreLocation shim, `LinuxMain` dropped, `scripts/linux-test.sh` | identical, macOS and Linux arm64 |
-| `6f192ff` | CI: macOS, Linux, static musl build, static binary checked in `php:8-cli` | not run yet |
+| `6f192ff` | CI: macOS, Linux, static musl build, static binary checked in `php:8-cli` | green |
 | `4951cb9` | *On purpose:* scale/offset as `double` (finding 1 and 8) | `.generic` changes only |
 
-Checks run:
+Checks run at the end of the port (counts as of then; CI now covers x86_64 and the arm64 binary):
 - **macOS** (Swift 6.4.2): 13 tests pass, golden outputs identical at every port step, for the 6 public and 5 private samples, both modes.
 - **Linux arm64** (Docker `swift:6.4`, 6.4.3, `scripts/linux-test.sh`): the same 13 tests pass, with the private samples mounted. The golden outputs are byte-identical to the macOS references, before and after the scale fix.
 - **Static x86_64 musl** (`swift build -c release --product fitjson --swift-sdk x86_64-swift-linux-musl -Xswiftc -gnone -Xlinker -s`, 57 MB, statically linked): run in `php:8-cli` (linux/amd64, emulated, no Swift runtime). Every public sample and mode matched the macOS output: 20 against the committed references, and the 4 files the scale fix changes against the macOS output with that fix.
-- **Not run:** the full test suite on x86_64 glibc (the emulated image download was too slow; CI covers it), a droplet benchmark, and the arm64 static binary in `php:8-cli`.
+- **Not run:** a droplet benchmark.
 
 Speed, back to back against `681aa12`, M5 Max, N=50, medians (two rounds agreed):
 
@@ -53,7 +55,7 @@ Why: the ConnectStats server (PHP, Docker on Linux) needs the whole FIT file as 
 
 | Samples | References |
 |---|---|
-| `Tests/.../samples/*.fit` up to 1 MB (4 app samples + `sample.fit` from fit-benchmarks) | `Tests/.../golden/<file>.<mode>.jsonl`, full dump, 29 MB on disk (about 1.7 MB compressed in git) |
+| `Tests/.../samples/*.fit` up to 1 MB (4 app samples, `sample.fit` from fit-benchmarks, 3 synthetic files) | `Tests/.../golden/<file>.<mode>.jsonl`, full dump, 29 MB on disk (about 1.7 MB compressed in git) |
 | `large.fit` (above 1 MB) | `golden/large.fit.<mode>.summary.json`: SHA-256 of the dump, bytes, message count, and per message type the message count and per-field counts |
 | `$FITFILEPARSER_PRIVATE_SAMPLES/*.fit` (personal data, GPS; 5 files: ski tour, two strength workouts, a run with running dynamics, a ride with a power meter, documented in that folder's README) | `$FITFILEPARSER_PRIVATE_SAMPLES/golden/`, full dumps, never in the repo. Skipped when the variable is unset |
 
@@ -128,10 +130,12 @@ Fixed after that, with a test each in `DecodingFixesTests` (`.generic` unless no
 | `25b4d38` | Empty strings (the FIT invalid string) reported as `""` | dropped |
 | `da07fb9` | Enum arrays kept only the last element (`set.category` = `squat`) | deadlift, deadlift, squat |
 | `da07fb9` | An invalid element inside an array left no slot, shifting the positions after it: now an empty slot (`100\|\|150`) | [100, None, 150] |
+| `8a4a1b2` | Developer values of big-endian messages were not byte swapped (both modes; `bigendian_synthetic.fit`) | 300, -70000, 1.5 |
 | `da07fb9` | Sub-field scale not applied, in both modes (`duration_time` 600000 "s"); `.generic` also needed the reference field, which can come later in the message | 600 s |
 
 **Cross-check as a test.** `scripts/crosscheck.sh` builds `fitjson` and runs `scripts/garmin-crosscheck.py` on the samples (and `$FITFILEPARSER_PRIVATE_SAMPLES` if set). It exits 1 on any value that differs, or is only on one side, beyond the named conventions, and the CI `crosscheck` job runs it on the static binary.
-- On 2026-11-30, all 13 samples agree: about 1.3 million values equal, plus about 9,000 that differ only by convention.
+- **Scope:** `.generic` only. Messages the Garmin profile does not name are skipped, and a main field that we replace by its sub-field is accepted without comparing it. `.fast`, which ConnectStats uses, is covered by the golden files and `DecodingFixesTests`.
+- On 2026-11-30, all 13 samples of the time agree: about 1.3 million values equal, plus about 9,000 that differ only by convention.
 - With the code from before these fixes (`bacae00`) every file failed, so the check does catch these bugs.
 - Needs `garmin-fit-sdk` (`python/requirements.txt`, pinned to 21.221.0; install it into `venv/` at the repo root).
 
