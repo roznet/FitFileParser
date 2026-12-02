@@ -4869,6 +4869,7 @@ fileprivate func rzfit_swift_reverse_value_weight_scale(field: String, value: St
       let dat : Date =  Date(timeIntervalSinceReferenceDate: dbl-347241600.0 )
       return .date(dat)
     case "weight": // weight
+      if let dbl : Double = Double(value) { return .value(dbl) }
       return rzfit_swift_reverse_value_weight(value: value)
     case "percent_fat": // uint16
       guard let dbl : Double = Double(value) else { return .unknown }

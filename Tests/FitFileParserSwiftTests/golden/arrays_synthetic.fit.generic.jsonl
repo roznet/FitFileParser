@@ -2,3 +2,5 @@
 {"index":1,"mesg_num":225,"message":"set","fields":{"category":{"name":"deadlift||squat"},"category_subtype":{"name":"0||25"},"timestamp":{"time":1731065601}}}
 {"index":2,"mesg_num":216,"message":"time_in_zone","fields":{"hr_zone_high_boundary":{"name":"100||150"},"time_in_hr_zone":{"name":"1||2.5|0"},"timestamp":{"time":1731065602}}}
 {"index":3,"mesg_num":27,"message":"workout_step","fields":{"duration_time":{"value":600,"unit":"s"},"duration_type":{"name":"time"},"message_index":{"name":"message_index_0"},"message_index_value":{"value":0}}}
+{"index":4,"mesg_num":30,"message":"weight_scale","fields":{"timestamp":{"time":1731065604},"weight":{"value":75.8,"unit":"kg"}}}
+{"index":5,"mesg_num":30,"message":"weight_scale","fields":{"timestamp":{"time":1731065605},"weight":{"name":"calculating"}}}

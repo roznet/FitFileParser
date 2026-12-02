@@ -29,6 +29,7 @@ Known conventions, counted apart:
 - string arrays (sport.name): ours keep the first string
 - invalid developer values: ours drop them, Garmin keeps them (ex: uint16 65535)
 - developer arrays: ours keep the first element
+- weight_scale.weight 65534: ours is "calculating" as in the profile, Garmin scales it to 655.34
 - developer string fields: not supported on our side (developer values are numbers)
 """
 import argparse
@@ -136,6 +137,8 @@ def classify(message, k, gfields, ofields, dev_types):
         return 'convention: offset unit'
     if k + '_unit' in ofields and isinstance(g, int) and any(same(g - off, o) for off in OFFSETS if g >= off):
         return 'convention: offset value'
+    if message == 'weight_scale' and k == 'weight' and o == 'calculating' and same(g, 655.34):
+        return 'convention: named value of a scaled field'
     if message == 'field_description' and k in ('fit_base_type_id', 'native_mesg_num', 'native_field_num', 'key'):
         return 'convention: named field_description'
     if isinstance(g, list) and g and isinstance(g[0], str) and o == g[0]:

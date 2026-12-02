@@ -19,6 +19,7 @@ Tests/FitFileParserSwiftTests/samples/arrays_synthetic.fit exercises arrays and 
 (testArraysKeepPositionsAndNames, testSubFieldScaleWithLaterReference):
 - an enum array (set.category) and numeric arrays with an invalid element in the middle
 - a sub-field (workout_step.duration_time, scale 1000) whose reference field comes after it
+- a scaled field whose type has a named value (weight_scale.weight, testScaledTypeIsANumber)
 
 Tests/FitFileParserSwiftTests/samples/bigendian_synthetic.fit has a big-endian record with
 ordinary and developer fields, then a little-endian one (testBigEndianDeveloperFields)
@@ -141,6 +142,9 @@ def arrays():
     # workout_step: duration_value (2) before duration_type (1): time, 600000 ms = 600 s
     records += definition(3, 27, [(254, 2, UINT16), (2, 4, UINT32), (1, 1, ENUM)])
     records += data(3, struct.pack('<HIB', 0, 600000, 0))
+    # weight_scale: weight (0) scale 100, 75.8 kg then the named value calculating
+    records += definition(4, 30, [(253, 4, UINT32), (0, 2, UINT16)])
+    records += data(4, struct.pack('<IH', FIT_EPOCH_TIME + 4, 7580)) + data(4, struct.pack('<IH', FIT_EPOCH_TIME + 5, 0xFFFE))
     return records
 
 

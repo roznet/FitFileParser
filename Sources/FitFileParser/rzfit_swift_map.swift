@@ -1390,6 +1390,15 @@ func rzfit_swift_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> (val
   }
   return nil
 }
+/// For a type whose field has a scale (weight), the scaled number. nil for its named values
+/// and for other types.
+func rzfit_swift_scaled_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Double? {
+  switch fit_type {
+     case 66: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_value_from_weight( v ) }
+    default: break
+  }
+  return nil
+}
 public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
 {
    switch input {
@@ -3856,6 +3865,14 @@ fileprivate func rzfit_swift_string_from_weight(_ input : FIT_UINT16) -> String
   }
 }
 
+// nil for the named values, which are not numbers
+fileprivate func rzfit_swift_value_from_weight(_ input : FIT_UINT16) -> Double?
+{
+  switch input {
+    case 0xFFFE: return nil
+    default: return Double(input)/Double(100)
+  }
+}
 fileprivate func rzfit_swift_string_from_workout_hr(_ input : FIT_UINT32) -> String
 {
   if input < 100 {
@@ -15174,6 +15191,9 @@ fileprivate func rzfit_swift_date_dict_for_totals( ptr : UnsafePointer<FIT_TOTAL
 fileprivate func rzfit_swift_value_dict_for_weight_scale( ptr : UnsafePointer<FIT_WEIGHT_SCALE_MESG>) -> [String:Double] {
   var rv : [String:Double] = [:]
   let x : FIT_WEIGHT_SCALE_MESG = ptr.pointee
+  if x.weight != FIT_UINT16_INVALID  {
+    if let val = rzfit_swift_value_from_weight(x.weight) { rv[ "weight" ] = val }
+  }
   if x.percent_fat != FIT_UINT16_INVALID  {
     let val : Double = (Double(x.percent_fat)/Double(100))
     rv[ "percent_fat" ] = val
@@ -15227,7 +15247,7 @@ fileprivate func rzfit_swift_string_dict_for_weight_scale( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   let x : FIT_WEIGHT_SCALE_MESG = ptr.pointee
   if( x.weight != FIT_UINT16_INVALID ) {
-    rv[ "weight" ] = rzfit_swift_string_from_weight(x.weight)
+    if rzfit_swift_value_from_weight(x.weight) == nil { rv[ "weight" ] = rzfit_swift_string_from_weight(x.weight) }
   }
   if( x.user_profile_index != FIT_UINT16_INVALID ) {
     rv[ "user_profile_index" ] = rzfit_swift_string_from_message_index(x.user_profile_index)

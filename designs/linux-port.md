@@ -148,14 +148,15 @@ Conventions on our side, accepted by the cross-check:
 - the first string of a string array
 - invalid developer values dropped
 
-Also fixed before 2.0.0: a type without values (`localtime_into_day`) is a number, not a name. The unknown enum convention had hidden it, so that rule can mask this kind of bug.
+Also fixed before 2.0.0:
+- `weight_scale.weight` was a name in both modes (`weight_7580`) and is now 75.8 kg. The generator treats a typed field with a scale as a number, except for the type's named values (65534 stays `calculating`; the Garmin SDK scales it to 655.34).
+- a type without values (`localtime_into_day`) is a number, not a name. The unknown enum convention had hidden it, so that rule can mask this kind of bug.
 
-Still not supported (the last three were found on the ConnectStats test files, in every version since 1.5.2):
+Still not supported (`repeat_hr` and chained files were found on the ConnectStats test files, in every version since 1.5.2):
 - developer string fields (developer values are numbers)
 - date arrays keep only their last valid element
 - developer arrays keep only their first element
-- `weight_scale.weight` is a name (`weight_7580`), because its type has one named value; Garmin 75.8 kg
-- `.generic` has no `workout_step.repeat_hr` (`target_value` has several sub-fields)
+- `.generic` has no `workout_step.repeat_hr` when `target_value` matches two sub-fields: we give the first (`target_hr_zone`), Garmin both
 - chained FIT files: only the first one is read (`hr` messages of HRM straps are in later ones)
 - `.fast` keeps only element 0 of arrays and has no struct for some messages (`set`, `time_in_zone`, `split`); use `.generic` for those
 

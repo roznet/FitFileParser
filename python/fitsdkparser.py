@@ -111,6 +111,9 @@ class Type :
         self.values = []
         self.values_map = {}
         self.is_masked_value = False
+        # scale of the field using this type, when it has one (weight, scale 100): the field is
+        # a number, except for the named values of the type (calculating)
+        self.scaled_by = None
         self.is_offset_value = False
         self.annotate = annotate
 
@@ -121,7 +124,7 @@ class Type :
         return not self.is_masked_value and not self.is_offset_value
 
     def is_value(self):
-        return self.is_masked_value or self.is_offset_value
+        return self.is_masked_value or self.is_offset_value or self.scaled_by is not None
     
     def add_row(self,row):
         if len(row)>4 and row[TYP_COL_TYPE_NAME] is None and row[TYP_COL_BASE_TYPE] is None:
@@ -216,7 +219,7 @@ class Type :
         return f'rzfit_swift_value_from_{self.name}'
 
     def swift_func_to_value(self,fileprivate=True):
-        if not self.is_masked_value and not self.is_offset_value:
+        if not self.is_value():
             return []
         
         rv = first_line_with_annotate_comment(prefix = '', annotate=self.annotate)
@@ -229,6 +232,16 @@ class Type :
                          '{',
                          '  let masked = input & {}'.format( mask ),
                          '  return Double( masked )',
+                         '}',
+                        ] )
+        if self.scaled_by is not None:
+            rv.extend( [ '// nil for the named values, which are not numbers',
+                         '{}func {}(_ input : {}) -> Double?'.format('fileprivate ' if fileprivate else 'public ', self.swift_fname_to_value(),self.objc_type() ),
+                         '{',
+                         '  switch input {',
+                         '    case {}: return nil'.format( ', '.join( str(v['value']) for v in self.values ) ),
+                         '    default: return Double(input)/Double({})'.format( self.scaled_by ),
+                         '  }',
                          '}',
                         ] )
         if self.is_offset_value:
@@ -378,6 +391,10 @@ class Field:
         elif self.type_name in ctx.types:
             self.is_fit_type = True
             self.fit_type = ctx.types[self.type_name]
+            if self.scale and ',' not in str(self.scale) and float(self.scale) != 1.0:
+                if self.fit_type.scaled_by not in (None, self.scale) or self.offset:
+                    logging.error( 'type {} used with several scales or an offset in {}'.format( self.type_name, self.name ) )
+                self.fit_type.scaled_by = self.scale
         elif self.type_name == 'string':
             self.is_string = True
         else:
@@ -492,6 +509,8 @@ class Field:
         
         if self.fit_type and self.fit_type.is_offset_value:
             return True
+        if self.fit_type and self.fit_type.scaled_by is not None:
+            return True
         
         return False
     
@@ -593,6 +612,9 @@ class Field:
                 lines.extend( [ prefix + '  let val : Double = {}'.format( formula ),
                                  prefix + '  rv[ "{}" ] = val'.format(self.name),
                                  ] )
+            elif self.fit_type and self.fit_type.scaled_by is not None:
+                something_done = True
+                lines.append( prefix + '  if let val = {}(x.{}) {{ rv[ "{}" ] = val }}'.format( self.fit_type.swift_fname_to_value(), member, self.name ) )
             elif self.fit_type and self.fit_type.is_value():
                 something_done = True
                 lines.append( prefix + '  rv[ "{}_value" ] = {}(x.{})'.format(self.name, self.fit_type.swift_fname_to_value(), member ) )
@@ -616,8 +638,10 @@ class Field:
                     lines.extend( self.swift_stmt_case_convert_to_string(ctx,message) )
                 else:
                     type_obj = ctx.types[self.type_name]
+                    # a scaled type only has a name for its named values
+                    guard = 'if {}(x.{}) == nil {{ '.format( type_obj.swift_fname_to_value(), self.member ) if type_obj.scaled_by is not None else ''
                     lines.extend( [
-                          prefix + '  rv[ "{}" ] = {}(x.{})'.format( self.member,type_obj.swift_fname_to_string(), self.member ),
+                          prefix + '  ' + guard + 'rv[ "{}" ] = {}(x.{})'.format( self.member,type_obj.swift_fname_to_string(), self.member ) + (' }' if guard else ''),
                          ])
 
                 lines.append( prefix + '}' )
@@ -826,6 +850,8 @@ class Field:
             rv.append( '      return .date(dat)' )
         elif self.type_name in ctx.types:
             ttype = ctx.types[ self.type_name ]
+            if ttype.scaled_by is not None:
+                rv.append( '      if let dbl : Double = Double(value) { return .value(dbl) }' )
             rv.append( '      return {}(value: value)'.format( ttype.swift_fname_reverse_value() ) )
         else:
             rv.append( '      guard let dbl : Double = Double(value) else { return .unknown }' )
@@ -1559,6 +1585,22 @@ class Profile:
                      '}' ] )
         return rv
 
+    def swift_func_type_to_scaled_value(self):
+        rv = [ '/// For a type whose field has a scale (weight), the scaled number. nil for its named values',
+               '/// and for other types.',
+               'func rzfit_swift_scaled_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Double? {',
+               '  switch fit_type {'
+               ]
+        for k in self.ordered_types():
+            t = self.types[k]
+            if t.scaled_by is not None:
+                rv.append( '     case {}: if let v = {}(exactly: val) {{ return {}( v ) }}'.format( t.type_num, t.objc_type(), t.swift_fname_to_value() ) )
+        rv.extend( [ '    default: break',
+                     '  }',
+                     '  return nil',
+                     '}' ] )
+        return rv
+
     def swift_fname_reverse_value(self):
         return 'rzfit_swift_reverse_value'
         
@@ -1732,6 +1774,7 @@ class Command :
         rv.extend( self.context.swift_unit_functions() )
         rv.extend( self.context.swift_func_type_to_string() )
         rv.extend( self.context.swift_func_type_to_value() )
+        rv.extend( self.context.swift_func_type_to_scaled_value() )
         rv.extend( mesg_num.swift_func_from_string(fileprivate=False) )
         rv.extend( mesg_num.swift_func_to_string(fileprivate=False) )
         
@@ -1747,7 +1790,7 @@ class Command :
         for one in self.context.types.values():
             if one.name != 'mesg_num':
                 rv.extend(  one.swift_func_to_string() )
-                if one.is_masked_value or one.is_offset_value:
+                if one.is_value():
                     rv.extend( one.swift_func_to_value() )
         
         rv.extend( [

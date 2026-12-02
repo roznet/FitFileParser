@@ -84,6 +84,11 @@ final class FitInterpretMesg {
         // left_right_balance) the masked value in <field>_value; for offset types (workout_hr,
         // workout_power) the value in <field> and the unit name in <field>_unit
         func setTyped(_ field: String, _ fit_type: FIT_UINT8, _ val: FIT_UINT32) {
+            if let scaled = rzfit_swift_scaled_value_for_type(fit_type: fit_type, val: val) {
+                // a number (weight), unless it is one of the named values of the type
+                doubles[field] = scaled
+                return
+            }
             let name = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
             if let typed = rzfit_swift_value_for_type(fit_type: fit_type, val: val) {
                 if typed.offset {

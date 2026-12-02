@@ -273,3 +273,18 @@ extension DecodingFixesTests {
         XCTAssertEqual(number(profile.interpretedField(key: "wake_time")), 21600)
     }
 }
+
+extension DecodingFixesTests {
+    /// weight_scale.weight has a scale and a type with one named value: it was always a name
+    /// ("weight_7580"). Garmin: 75.8. The second value is the profile's "calculating" (65534),
+    /// which the Garmin SDK scales to 655.34 kg: we keep the name.
+    func testScaledTypeIsANumber() throws {
+        for mode in [FitFile.ParsingType.fast, .generic] {
+            let weights = try parse("arrays_synthetic.fit", mode).messages(forMessageType: .weight_scale)
+            XCTAssertEqual(weights.count, 2, "\(mode)")
+            XCTAssertEqual(weights.first?.interpretedField(key: "weight")?.valueUnit?.value, 75.8, "\(mode)")
+            XCTAssertEqual(weights.first?.interpretedField(key: "weight")?.valueUnit?.unit, "kg", "\(mode)")
+            XCTAssertEqual(weights.last?.interpretedField(key: "weight")?.name, "calculating", "\(mode)")
+        }
+    }
+}
