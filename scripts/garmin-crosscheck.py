@@ -137,6 +137,10 @@ def classify(message, k, gfields, ofields, dev_types):
         return 'convention: offset unit'
     if k + '_unit' in ofields and isinstance(g, int) and any(same(g - off, o) for off in OFFSETS if g >= off):
         return 'convention: offset value'
+    # monitoring.cycles (scale 2): ours is its sub-field, steps (scale 1) or strokes (scale 2)
+    if message == 'monitoring' and k == 'cycles' and k not in ofields and (
+            ('steps' in ofields and same(g * 2, ofields['steps'])) or ('strokes' in ofields and same(g, ofields['strokes']))):
+        return 'convention: sub-field, same raw value'
     if message == 'weight_scale' and k == 'weight' and o == 'calculating' and same(g, 655.34):
         return 'convention: named value of a scaled field'
     if message == 'field_description' and k in ('fit_base_type_id', 'native_mesg_num', 'native_field_num', 'key'):

@@ -2,9 +2,9 @@
 
 > Plan to build and run FitFileParser on Linux, keeping the iOS/macOS Swift API, and to ship a static `fitjson` binary for the ConnectStats server.
 
-Status: Phases 1 and 2 done on branch `linux-port` (draft PR #17), rebased on main `27419d0`. No Objective-C is left. The package builds and passes all tests on macOS and Linux (x86_64 and arm64) with identical golden outputs. CI builds a static musl `fitjson` for both architectures and checks it in `php:8-cli`. Not done: the droplet benchmark, and Phase 3 (`fitjson activity`).
+Status: Phases 1 and 2 done (PR #17, on top of main `27419d0`), released as 2.0.0. No Objective-C is left. The package builds and passes all tests on macOS and Linux (x86_64 and arm64) with identical golden outputs. CI builds a static musl `fitjson` for both architectures and checks it in `php:8-cli`. Not done: the droplet benchmark, and Phase 3 (`fitjson activity`).
 
-To be released as 2.0.0, because decoded values change, the `FitFileParserObjc` module is gone and `FitDevDataParser` lost public methods. ConnectStats follows `1.5.0 ..< 2.0.0`, so it only moves when its requirement is changed.
+It is a major version because decoded values change, the `FitFileParserObjc` module is gone and `FitDevDataParser` lost public methods. ConnectStats follows `1.5.0 ..< 2.0.0`, so it only moves when its requirement is changed.
 
 ## Phase 2 results
 
