@@ -26,7 +26,28 @@
 
 
 import Foundation
+#if canImport(CoreLocation)
 import CoreLocation
+#else
+// CoreLocation only exists on Apple platforms. Elsewhere (Linux), a type with the same
+// name and fields keeps the source API of FitValue.coordinate identical.
+public typealias CLLocationDegrees = Double
+
+public struct CLLocationCoordinate2D {
+    public var latitude: CLLocationDegrees
+    public var longitude: CLLocationDegrees
+
+    public init() {
+        self.latitude = 0
+        self.longitude = 0
+    }
+
+    public init(latitude: CLLocationDegrees, longitude: CLLocationDegrees) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+#endif
 
 public typealias FitDoubleUnit = (value:Double,unit:String)
 

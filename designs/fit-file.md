@@ -18,7 +18,7 @@ fit_convert (C state machine) -- reads bytes, validates CRC, emits raw messages
 FitFile.parseData() -- dispatches to fast or generic path
     |
     +--> Fast path: rzfit_swift_map.swift (auto-generated switch per message type)
-    +--> Generic path: FitInterpretMesg (Obj-C dynamic interpreter)
+    +--> Generic path: fit_interpret.c (C dynamic interpreter) via FitInterpretMesg.swift
     |
     v
 FitMessage objects -- stored in messagesByType dictionary
@@ -48,7 +48,7 @@ fitFile.purgeCache()
 - **Two parsing modes:** `.fast` is the default and uses pre-compiled switch statements generated from Profile.xlsx. `.generic` uses `FitInterpretMesg` to dynamically interpret any field, including unknowns. Fast mode is significantly faster; generic mode is for exploration/debugging.
 - **Messages stored by type:** `messagesByType: [FitMessageType: [FitMessage]]` groups messages for efficient lookup. `messageTypes` preserves insertion order.
 - **Lazy interpretation:** Raw doubles/strings/dates are stored in FitMessage; interpretation into FitFieldValue happens on demand with caching.
-- **Developer data:** Parsed via `FitDevDataParser` in the Obj-C layer. Developer fields get units and optional native field mapping.
+- **Developer data:** Parsed by `FitDevDataParser` (Swift). Developer fields get units and optional native field mapping.
 
 ## Patterns
 
@@ -68,6 +68,6 @@ fitFile.purgeCache()
 ## References
 
 - [FitMessage & FitFieldValue](./fit-message.md) -- message and field types
-- [Obj-C Bridge](./objc-bridge.md) -- binary parsing layer
+- [C Layer](./c-layer.md) -- binary parsing layer
 - [Code Generation](./code-generation.md) -- how mapping code is generated
 - Key code: `Sources/FitFileParser/FitFile.swift`

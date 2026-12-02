@@ -1,0 +1,4 @@
+# python/fitsdkparser.py (code generation from Profile.xlsx)
+openpyxl
+# scripts/garmin-crosscheck.py (compare our decoding with the official Garmin FIT SDK)
+garmin-fit-sdk==21.221.0

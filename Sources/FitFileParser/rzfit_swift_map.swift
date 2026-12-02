@@ -1,6 +1,7 @@
 // This file is auto generated, Do not edit
 
-import FitFileParserObjc
+import Foundation
+import FitFileParserC
 
 extension FitFile {
   public static let sdkVersion = "21.222.0"
@@ -1375,6 +1376,28 @@ func rzfit_swift_string_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Str
   }
   // unknown type, or value out of range for the type
   return "fit_type_\(fit_type)_\(val)"
+}
+/// For masked and offset types, the value part of `val` and whether the type is an offset
+/// type (then the string from rzfit_swift_string_for_type is the unit). nil for other types.
+func rzfit_swift_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> (value: Double, offset: Bool)? {
+  switch fit_type {
+     case 8: if let v = FIT_UINT16(exactly: val) { return (rzfit_swift_value_from_message_index( v ), false) }
+     case 67: if let v = FIT_UINT32(exactly: val) { return (rzfit_swift_value_from_workout_hr( v ), true) }
+     case 68: if let v = FIT_UINT32(exactly: val) { return (rzfit_swift_value_from_workout_power( v ), true) }
+     case 76: if let v = FIT_UINT8(exactly: val) { return (rzfit_swift_value_from_left_right_balance( v ), false) }
+     case 77: if let v = FIT_UINT16(exactly: val) { return (rzfit_swift_value_from_left_right_balance_100( v ), false) }
+    default: break
+  }
+  return nil
+}
+/// For a type whose field has a scale (weight), the scaled number. nil for its named values
+/// and for other types.
+func rzfit_swift_scaled_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Double? {
+  switch fit_type {
+     case 66: if let v = FIT_UINT16(exactly: val) { return rzfit_swift_value_from_weight( v ) }
+    default: break
+  }
+  return nil
 }
 public func rzfit_swift_string_to_mesg_num(_ input : String) -> FIT_UINT16
 {
@@ -3842,6 +3865,14 @@ fileprivate func rzfit_swift_string_from_weight(_ input : FIT_UINT16) -> String
   }
 }
 
+// nil for the named values, which are not numbers
+fileprivate func rzfit_swift_value_from_weight(_ input : FIT_UINT16) -> Double?
+{
+  switch input {
+    case 0xFFFE: return nil
+    default: return Double(input)/Double(100)
+  }
+}
 fileprivate func rzfit_swift_string_from_workout_hr(_ input : FIT_UINT32) -> String
 {
   if input < 100 {
@@ -13342,10 +13373,10 @@ fileprivate func rzfit_swift_value_dict_for_event( ptr : UnsafePointer<FIT_EVENT
   let x : FIT_EVENT_MESG = ptr.pointee
   if x.data != FIT_UINT32_INVALID  {
       if x.event == 11 { // battery
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(1000))
          rv[ "battery_level" ] = val
       }else if x.event == 12 { // virtual_partner_pace
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(1000))
          rv[ "virtual_partner_speed" ] = val
       }else if x.event == 13 { // hr_high_alert
          let val : Double = Double(x.data)
@@ -13354,10 +13385,10 @@ fileprivate func rzfit_swift_value_dict_for_event( ptr : UnsafePointer<FIT_EVENT
          let val : Double = Double(x.data)
          rv[ "hr_low_alert" ] = val
       }else if x.event == 15 { // speed_high_alert
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(1000))
          rv[ "speed_high_alert" ] = val
       }else if x.event == 16 { // speed_low_alert
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(1000))
          rv[ "speed_low_alert" ] = val
       }else if x.event == 17 { // cad_high_alert
          let val : Double = Double(x.data)
@@ -13372,10 +13403,10 @@ fileprivate func rzfit_swift_value_dict_for_event( ptr : UnsafePointer<FIT_EVENT
          let val : Double = Double(x.data)
          rv[ "power_low_alert" ] = val
       }else if x.event == 23 { // time_duration_alert
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(1000))
          rv[ "time_duration_alert" ] = val
       }else if x.event == 24 { // distance_duration_alert
-         let val : Double = Double(x.data)
+         let val : Double = (Double(x.data)/Double(100))
          rv[ "distance_duration_alert" ] = val
       }else if x.event == 25 { // calorie_duration_alert
          let val : Double = Double(x.data)
@@ -14747,13 +14778,13 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
   let x : FIT_WORKOUT_STEP_MESG = ptr.pointee
   if x.duration_value != FIT_UINT32_INVALID  {
       if x.duration_type == 0 { // time
-         let val : Double = Double(x.duration_value)
+         let val : Double = (Double(x.duration_value)/Double(1000))
          rv[ "duration_time" ] = val
       }else if x.duration_type == 28 { // repetition_time
-         let val : Double = Double(x.duration_value)
+         let val : Double = (Double(x.duration_value)/Double(1000))
          rv[ "duration_time" ] = val
       }else if x.duration_type == 1 { // distance
-         let val : Double = Double(x.duration_value)
+         let val : Double = (Double(x.duration_value)/Double(100))
          rv[ "duration_distance" ] = val
       }else if x.duration_type == 2 { // hr_less_than
          rv[ "duration_hr" ] = rzfit_swift_value_from_workout_hr(x.duration_value)
@@ -14815,10 +14846,10 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
          let val : Double = Double(x.target_value)
          rv[ "repeat_steps" ] = val
       }else if x.duration_type == 7 { // repeat_until_time
-         let val : Double = Double(x.target_value)
+         let val : Double = (Double(x.target_value)/Double(1000))
          rv[ "repeat_time" ] = val
       }else if x.duration_type == 8 { // repeat_until_distance
-         let val : Double = Double(x.target_value)
+         let val : Double = (Double(x.target_value)/Double(100))
          rv[ "repeat_distance" ] = val
       }else if x.duration_type == 9 { // repeat_until_calories
          let val : Double = Double(x.target_value)
@@ -14839,7 +14870,7 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
   }
   if x.custom_target_value_low != FIT_UINT32_INVALID  {
       if x.target_type == 0 { // speed
-         let val : Double = Double(x.custom_target_value_low)
+         let val : Double = (Double(x.custom_target_value_low)/Double(1000))
          rv[ "custom_target_speed_low" ] = val
       }else if x.target_type == 1 { // heart_rate
          rv[ "custom_target_heart_rate_low" ] = rzfit_swift_value_from_workout_hr(x.custom_target_value_low)
@@ -14855,7 +14886,7 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
   }
   if x.custom_target_value_high != FIT_UINT32_INVALID  {
       if x.target_type == 0 { // speed
-         let val : Double = Double(x.custom_target_value_high)
+         let val : Double = (Double(x.custom_target_value_high)/Double(1000))
          rv[ "custom_target_speed_high" ] = val
       }else if x.target_type == 1 { // heart_rate
          rv[ "custom_target_heart_rate_high" ] = rzfit_swift_value_from_workout_hr(x.custom_target_value_high)
@@ -14890,7 +14921,7 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
   }
   if x.secondary_custom_target_value_low != FIT_UINT32_INVALID  {
       if x.secondary_target_type == 0 { // speed
-         let val : Double = Double(x.secondary_custom_target_value_low)
+         let val : Double = (Double(x.secondary_custom_target_value_low)/Double(1000))
          rv[ "secondary_custom_target_speed_low" ] = val
       }else if x.secondary_target_type == 1 { // heart_rate
          rv[ "secondary_custom_target_heart_rate_low" ] = rzfit_swift_value_from_workout_hr(x.secondary_custom_target_value_low)
@@ -14906,7 +14937,7 @@ fileprivate func rzfit_swift_value_dict_for_workout_step( ptr : UnsafePointer<FI
   }
   if x.secondary_custom_target_value_high != FIT_UINT32_INVALID  {
       if x.secondary_target_type == 0 { // speed
-         let val : Double = Double(x.secondary_custom_target_value_high)
+         let val : Double = (Double(x.secondary_custom_target_value_high)/Double(1000))
          rv[ "secondary_custom_target_speed_high" ] = val
       }else if x.secondary_target_type == 1 { // heart_rate
          rv[ "secondary_custom_target_heart_rate_high" ] = rzfit_swift_value_from_workout_hr(x.secondary_custom_target_value_high)
@@ -15160,6 +15191,9 @@ fileprivate func rzfit_swift_date_dict_for_totals( ptr : UnsafePointer<FIT_TOTAL
 fileprivate func rzfit_swift_value_dict_for_weight_scale( ptr : UnsafePointer<FIT_WEIGHT_SCALE_MESG>) -> [String:Double] {
   var rv : [String:Double] = [:]
   let x : FIT_WEIGHT_SCALE_MESG = ptr.pointee
+  if x.weight != FIT_UINT16_INVALID  {
+    if let val = rzfit_swift_value_from_weight(x.weight) { rv[ "weight" ] = val }
+  }
   if x.percent_fat != FIT_UINT16_INVALID  {
     let val : Double = (Double(x.percent_fat)/Double(100))
     rv[ "percent_fat" ] = val
@@ -15213,7 +15247,7 @@ fileprivate func rzfit_swift_string_dict_for_weight_scale( ptr : UnsafePointer<F
   var rv : [String:String] = [:]
   let x : FIT_WEIGHT_SCALE_MESG = ptr.pointee
   if( x.weight != FIT_UINT16_INVALID ) {
-    rv[ "weight" ] = rzfit_swift_string_from_weight(x.weight)
+    if rzfit_swift_value_from_weight(x.weight) == nil { rv[ "weight" ] = rzfit_swift_string_from_weight(x.weight) }
   }
   if( x.user_profile_index != FIT_UINT16_INVALID ) {
     rv[ "user_profile_index" ] = rzfit_swift_string_from_message_index(x.user_profile_index)
@@ -15316,10 +15350,10 @@ fileprivate func rzfit_swift_value_dict_for_monitoring( ptr : UnsafePointer<FIT_
   }
   if x.cycles != FIT_UINT32_INVALID  {
       if x.activity_type == 6 { // walking
-         let val : Double = (Double(x.cycles)/Double(2))
+         let val : Double = Double(x.cycles)
          rv[ "steps" ] = val
       }else if x.activity_type == 1 { // running
-         let val : Double = (Double(x.cycles)/Double(2))
+         let val : Double = Double(x.cycles)
          rv[ "steps" ] = val
       }else if x.activity_type == 2 { // cycling
          let val : Double = (Double(x.cycles)/Double(2))

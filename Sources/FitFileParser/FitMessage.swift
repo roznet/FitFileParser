@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import FitFileParserObjc
+import FitFileParserC
 
 /// This object contains all the information about a message in a FitFile
 /// It will interpret the different fit types into the most relevant swift type

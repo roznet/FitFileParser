@@ -111,6 +111,9 @@ class Type :
         self.values = []
         self.values_map = {}
         self.is_masked_value = False
+        # scale of the field using this type, when it has one (weight, scale 100): the field is
+        # a number, except for the named values of the type (calculating)
+        self.scaled_by = None
         self.is_offset_value = False
         self.annotate = annotate
 
@@ -121,7 +124,7 @@ class Type :
         return not self.is_masked_value and not self.is_offset_value
 
     def is_value(self):
-        return self.is_masked_value or self.is_offset_value
+        return self.is_masked_value or self.is_offset_value or self.scaled_by is not None
     
     def add_row(self,row):
         if len(row)>4 and row[TYP_COL_TYPE_NAME] is None and row[TYP_COL_BASE_TYPE] is None:
@@ -216,7 +219,7 @@ class Type :
         return f'rzfit_swift_value_from_{self.name}'
 
     def swift_func_to_value(self,fileprivate=True):
-        if not self.is_masked_value and not self.is_offset_value:
+        if not self.is_value():
             return []
         
         rv = first_line_with_annotate_comment(prefix = '', annotate=self.annotate)
@@ -229,6 +232,16 @@ class Type :
                          '{',
                          '  let masked = input & {}'.format( mask ),
                          '  return Double( masked )',
+                         '}',
+                        ] )
+        if self.scaled_by is not None:
+            rv.extend( [ '// nil for the named values, which are not numbers',
+                         '{}func {}(_ input : {}) -> Double?'.format('fileprivate ' if fileprivate else 'public ', self.swift_fname_to_value(),self.objc_type() ),
+                         '{',
+                         '  switch input {',
+                         '    case {}: return nil'.format( ', '.join( str(v['value']) for v in self.values ) ),
+                         '    default: return Double(input)/Double({})'.format( self.scaled_by ),
+                         '  }',
                          '}',
                         ] )
         if self.is_offset_value:
@@ -317,33 +330,6 @@ class Type :
         
         return rv
     
-    def objc_fname_to_string(self):
-        return 'rzfit_objc_string_from_{}'.format( self.name )
-
-    def objc_func_to_string(self,fileprivate=True):
-        var_name = fix_variable_name( self.name )
-        rv = first_line_with_annotate_comment('',annotate = self.annotate)
-        rv.extend( [ '{}NSString * {}( {} {} ){{'.format( 'static ' if fileprivate else '', self.objc_fname_to_string(), self.objc_type(), var_name ),
-               '  switch({}){{'.format( var_name )
-               ] )
-        for d in self.values:
-            rv.append( '    case {}: return @"{}";'.format( d['value'], d['name'] ) )
-        rv.extend( [   '    default: return [NSString stringWithFormat:@"{}_%u", (unsigned int){}];'.format( self.name, var_name ),
-                     '  }',
-                     '}',
-                     '',
-                     ''
-                     ] )
-        return rv
-
-    def objc_stmt_case_type_function_call(self):
-        rv = first_line_with_annotate_comment('    ', annotate = self.annotate )
-        rv.extend( [ 
-               '     case {}: return {}( ({}) val);'.format( self.type_num, self.objc_fname_to_string(), self.objc_type() ),
-               
-               ] )
-        return rv
-    
 class Field:
     '''
     field_num: field number (ex: 1)
@@ -405,6 +391,10 @@ class Field:
         elif self.type_name in ctx.types:
             self.is_fit_type = True
             self.fit_type = ctx.types[self.type_name]
+            if self.scale and ',' not in str(self.scale) and float(self.scale) != 1.0:
+                if self.fit_type.scaled_by not in (None, self.scale) or self.offset:
+                    logging.error( 'type {} used with several scales or an offset in {}'.format( self.type_name, self.name ) )
+                self.fit_type.scaled_by = self.scale
         elif self.type_name == 'string':
             self.is_string = True
         else:
@@ -519,6 +509,8 @@ class Field:
         
         if self.fit_type and self.fit_type.is_offset_value:
             return True
+        if self.fit_type and self.fit_type.scaled_by is not None:
+            return True
         
         return False
     
@@ -620,6 +612,9 @@ class Field:
                 lines.extend( [ prefix + '  let val : Double = {}'.format( formula ),
                                  prefix + '  rv[ "{}" ] = val'.format(self.name),
                                  ] )
+            elif self.fit_type and self.fit_type.scaled_by is not None:
+                something_done = True
+                lines.append( prefix + '  if let val = {}(x.{}) {{ rv[ "{}" ] = val }}'.format( self.fit_type.swift_fname_to_value(), member, self.name ) )
             elif self.fit_type and self.fit_type.is_value():
                 something_done = True
                 lines.append( prefix + '  rv[ "{}_value" ] = {}(x.{})'.format(self.name, self.fit_type.swift_fname_to_value(), member ) )
@@ -643,8 +638,10 @@ class Field:
                     lines.extend( self.swift_stmt_case_convert_to_string(ctx,message) )
                 else:
                     type_obj = ctx.types[self.type_name]
+                    # a scaled type only has a name for its named values
+                    guard = 'if {}(x.{}) == nil {{ '.format( type_obj.swift_fname_to_value(), self.member ) if type_obj.scaled_by is not None else ''
                     lines.extend( [
-                          prefix + '  rv[ "{}" ] = {}(x.{})'.format( self.member,type_obj.swift_fname_to_string(), self.member ),
+                          prefix + '  ' + guard + 'rv[ "{}" ] = {}(x.{})'.format( self.member,type_obj.swift_fname_to_string(), self.member ) + (' }' if guard else ''),
                          ])
 
                 lines.append( prefix + '}' )
@@ -729,7 +726,7 @@ class Field:
                     logging.error( 'bug missing field {}.{}'.format( self.name, r.name ))
                 for (onefield, oneval) in zip( r.reference_field, r.reference_field_value ):
                     ref_type_obj = message.type_for_field(ctx,onefield)
-                    formula = self.swift_expr_formula(ctx)
+                    formula = self.swift_expr_formula(ctx, scaled_as=r)
                     if r.is_value:
                         something_done = True
                         rv.append('      {} x.{} == {} {{ // {}'.format( if_statement, onefield, ref_type_obj.value_for_string(oneval), oneval ))
@@ -853,6 +850,8 @@ class Field:
             rv.append( '      return .date(dat)' )
         elif self.type_name in ctx.types:
             ttype = ctx.types[ self.type_name ]
+            if ttype.scaled_by is not None:
+                rv.append( '      if let dbl : Double = Double(value) { return .value(dbl) }' )
             rv.append( '      return {}(value: value)'.format( ttype.swift_fname_reverse_value() ) )
         else:
             rv.append( '      guard let dbl : Double = Double(value) else { return .unknown }' )
@@ -877,34 +876,6 @@ class Field:
 
         return rv;
 
-    def objc_stmt_case_to_string(self,ctx,message):
-        if self.references:
-            rv = [ '    case {}:'.format( self.field_num ),
-                   '    {' ]
-            if_statement = 'if'
-
-            rv.extend( self.objc_stmt_build_references_variables(ctx,message) );
-                       
-            for r in self.references:
-                if not r.reference_field:
-                    logging.error( 'bug', self.name, r.name )
-                for (onefield, oneval) in zip( r.reference_field, r.reference_field_value ):
-                    rv.extend( [ '      {}( {} == {} ){{ // {} '.format( if_statement, onefield, message.type_for_field(ctx,onefield).value_for_string(oneval),oneval ),
-                                 '         return @"{}";'.format( r.name ),
-                                ] )
-                    if_statement = '}else if'
-            if if_statement == 'if':
-                rv.append( '    }' )
-            else:
-                rv.extend( [ '      }else{',
-                             '        return @"{}";'.format( self.name ),
-                             '      }'
-                            ])
-            rv.append( '    }' )
-            return rv
-        else:
-            return [ '    case {}: return @"{}";'.format( self.field_num, self.name ) ]
-       
     def objc_expr_fit_field_info(self,ctx,pending=False):
         rv = None
         scale = 0
@@ -913,13 +884,17 @@ class Field:
         fit_type = 0
         flags = FIT_FLAG_NONE
         report = False
-        if self.scale and isinstance(self.scale, int ):
+        # Same rule as the .fast Swift formula: any single scale (fractional ones like the
+        # power phase 0.7111111 too); a list of scales only applies to components.
+        # FIT_FIELD_INFO stores doubles, so large scales like 65536 fit.
+        if self.scale and ',' not in str(self.scale) and float(self.scale) != 0.0:
             scale = self.scale
             report = True
-        if self.offset:
+        if self.offset and ',' not in str(self.offset):
             offset = self.offset
             report = True
-        if self.type_name and self.type_name in ctx.types:
+        # a type with no values (localtime_into_day) is a plain number
+        if self.type_name and self.type_name in ctx.types and ctx.types[ self.type_name ].values:
             fit_type = ctx.types[ self.type_name ].type_num
             if self.type_name == 'date_time' or self.type_name == 'local_date_time':
                 flags = FIT_FLAG_DATE
@@ -970,16 +945,19 @@ class Field:
                 
         return rv
 
-    def swift_expr_formula(self,ctx):
+    def swift_expr_formula(self,ctx,scaled_as=None):
+        """The value of this field in Swift. scaled_as: the sub-field whose scale and offset
+        apply (a sub-field has its own, ex: duration_time is duration_value / 1000)."""
         if self.is_array and self.array_size > 1:
             formula = 'Double(x.{}.0)'.format(self.name)
         else:
             formula = 'Double(x.{})'.format(self.name)
+        source = scaled_as if scaled_as is not None else self
         # ignore scale that are multi field ex: compressed_speed_distance = 100,16
-        if self.scale and ',' not in str(self.scale) and float(self.scale) != 1.0:
-            formula = '({}/Double({}))'.format( formula, self.scale )
-        if self.offset and float(self.offset) != 0.0:
-            formula += '-Double({})'.format(self.offset)
+        if source.scale and ',' not in str(source.scale) and float(source.scale) != 1.0:
+            formula = '({}/Double({}))'.format( formula, source.scale )
+        if source.offset and ',' not in str(source.offset) and float(source.offset) != 0.0:
+            formula += '-Double({})'.format(source.offset)
         return formula
                             
 class Message:
@@ -1190,28 +1168,8 @@ class Message:
         return rv
     
     #--- objc message
-    def objc_fname_field_num_to_string(self):
-        return 'rzfit_objc_field_num_to_string_for_{}'.format( self.name )
-            
-    def objc_func_field_num_to_string(self,ctx):
-        rv = first_line_with_annotate_comment('',ctx.annotate)
-
-        if self.has_switched_field():
-            rv.append( 'static NSString * {}( FIT_UINT8 field_num, FIT_INTERP_FIELD * interp ){{'.format( self.objc_fname_field_num_to_string() ) ),
-        else:
-            rv.append( 'static NSString * {}( FIT_UINT8 field_num ){{'.format( self.objc_fname_field_num_to_string() ) )
-        rv.append( '  switch( field_num ){'  )
-        for field in self.fields:
-            rv.extend( field.objc_stmt_case_to_string(ctx,self) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"{}_field_num_%u", (unsigned int)field_num];'.format( self.name) ,
-                     '  }',
-                     '}',
-                     '',
-                     ] )
-        return rv
-
     def objc_fname_field_info(self):
-        return 'rzfit_objc_field_info_for_{}'.format( self.name )
+        return 'rzfit_c_field_info_for_{}'.format( self.name )
 
     def objc_func_field_info(self, ctx ):
         needed = []
@@ -1485,7 +1443,7 @@ class Profile:
         
     #---- objc context
     def objc_fname_field_info(self):
-        return 'rzfit_objc_field_info'
+        return 'rzfit_c_field_info'
     
     def objc_func_field_info(self):
         rv = first_line_with_annotate_comment('',self.annotate)
@@ -1505,70 +1463,6 @@ class Profile:
                      ] )
         return rv
             
-
-    def objc_fname_unit_to_string(self):
-        return 'rzfit_objc_unit_to_string'
-    
-    def objc_func_unit_to_string(self):
-        rv = first_line_with_annotate_comment('',self.annotate)
-        rv.extend( [ 'NSString * {}( FIT_UNIT fit_unit ){{'.format( self.objc_fname_unit_to_string() ),
-               '  switch( fit_unit ){'
-               ] )
-        ordered = sorted( self.units.keys(), key=lambda x: self.units[x] )
-        for k in ordered:
-            rv.append( '    case {}: return @"{}";'.format( self.units[k], k.replace( '\n','' ) ) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"FIT_UNIT_%u", (unsigned int)fit_unit];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
-
-    def objc_fname_type_to_string(self):
-        return 'rzfit_objc_type_to_string'
-    
-    def objc_func_type_to_string(self):
-        rv = first_line_with_annotate_comment('',self.annotate)
-        rv.extend( [ 'NSString * {}( FIT_TYPE fit_type, FIT_UINT32 val ){{'.format( self.objc_fname_type_to_string() ),
-               '  switch( fit_type ){'
-               ] )
-        ordered = self.ordered_types()
-        for k in ordered:
-            rv.extend( self.types[k].objc_stmt_case_type_function_call() )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"FIT_TYPE_%u_VALUE_%u", (unsigned int)fit_type, (unsigned int)val];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
-
-    def objc_fname_field_num_to_string(self):
-        return 'rzfit_objc_field_num_to_string'
-    
-    def objc_func_field_num_to_string(self):
-        mesg_num = self.types['mesg_num']
-        rv = first_line_with_annotate_comment('',self.annotate)
-
-        rv.extend( [ 'NSString * {}( FIT_UINT16 global_mesg_num, FIT_UINT16 field, FIT_INTERP_FIELD * interp ){{'.format( self.objc_fname_field_num_to_string() ),
-               '  switch( global_mesg_num ){'
-               ] )
-        for t in mesg_num.values:
-            mesg_name = t['name']
-            if mesg_name not in self.messages:
-                if self.verbose:
-                    logging.debug( 'Message {} in mesg_num type has no definition, skipping for objc'.format( mesg_name ) )
-            else:
-                mesg = self.messages[ mesg_name ]
-                if mesg.has_switched_field():
-                    rv.append( '   case {}: return {}(field,interp);'.format( t['value'], mesg.objc_fname_field_num_to_string() ) )
-                else:
-                    rv.append( '   case {}: return {}(field);'.format( t['value'], mesg.objc_fname_field_num_to_string() ) )
-        rv.extend( [ '    default: return [NSString stringWithFormat:@"MESG_NUM_%u_FIELD_%u", (unsigned int)global_mesg_num, (unsigned int)field];' ,
-                     '  }',
-                     '}',
-                     ''
-                     ] )
-        return rv
 
     def objc_var_fit_mesg_defs(self):
         return 'reference_mesg_defs'
@@ -1667,6 +1561,45 @@ class Profile:
                      
         return rv
 
+
+    def swift_fname_type_to_value(self):
+        return 'rzfit_swift_value_for_type'
+
+    def swift_func_type_to_value(self):
+        # Masked types (message_index, left_right_balance) carry a flag and a value, offset
+        # types (workout_hr, workout_power) a unit and a value: the value, as .fast gives it in
+        # <field>_value or <field>, so .generic can give the same. nil for other types.
+        rv = [ '/// For masked and offset types, the value part of `val` and whether the type is an offset',
+               '/// type (then the string from rzfit_swift_string_for_type is the unit). nil for other types.',
+               'func {}(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> (value: Double, offset: Bool)? {{'.format( self.swift_fname_type_to_value() ),
+               '  switch fit_type {'
+               ]
+        for k in self.ordered_types():
+            t = self.types[k]
+            if t.is_masked_value or t.is_offset_value:
+                rv.append( '     case {}: if let v = {}(exactly: val) {{ return ({}( v ), {}) }}'.format(
+                    t.type_num, t.objc_type(), t.swift_fname_to_value(), 'true' if t.is_offset_value else 'false' ) )
+        rv.extend( [ '    default: break',
+                     '  }',
+                     '  return nil',
+                     '}' ] )
+        return rv
+
+    def swift_func_type_to_scaled_value(self):
+        rv = [ '/// For a type whose field has a scale (weight), the scaled number. nil for its named values',
+               '/// and for other types.',
+               'func rzfit_swift_scaled_value_for_type(fit_type : FIT_UINT8, val : FIT_UINT32 ) -> Double? {',
+               '  switch fit_type {'
+               ]
+        for k in self.ordered_types():
+            t = self.types[k]
+            if t.scaled_by is not None:
+                rv.append( '     case {}: if let v = {}(exactly: val) {{ return {}( v ) }}'.format( t.type_num, t.objc_type(), t.swift_fname_to_value() ) )
+        rv.extend( [ '    default: break',
+                     '  }',
+                     '  return nil',
+                     '}' ] )
+        return rv
 
     def swift_fname_reverse_value(self):
         return 'rzfit_swift_reverse_value'
@@ -1787,7 +1720,8 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
-            'import FitFileParserObjc'
+            'import Foundation',
+            'import FitFileParserC'
         ]
 
         rv.extend( self.context.swift_func_reverse_value() )
@@ -1810,7 +1744,8 @@ class Command :
         rv =  [
             '// This file is auto generated, Do not edit',
             '',
-            'import FitFileParserObjc'
+            'import Foundation',
+            'import FitFileParserC'
         ]
 
         # version file lives next to the profile, so it works when not run from the python directory
@@ -1838,6 +1773,8 @@ class Command :
         rv.extend( self.context.swift_func_build_mesg() )
         rv.extend( self.context.swift_unit_functions() )
         rv.extend( self.context.swift_func_type_to_string() )
+        rv.extend( self.context.swift_func_type_to_value() )
+        rv.extend( self.context.swift_func_type_to_scaled_value() )
         rv.extend( mesg_num.swift_func_from_string(fileprivate=False) )
         rv.extend( mesg_num.swift_func_to_string(fileprivate=False) )
         
@@ -1853,7 +1790,7 @@ class Command :
         for one in self.context.types.values():
             if one.name != 'mesg_num':
                 rv.extend(  one.swift_func_to_string() )
-                if one.is_masked_value or one.is_offset_value:
+                if one.is_value():
                     rv.extend( one.swift_func_to_value() )
         
         rv.extend( [
@@ -1879,8 +1816,8 @@ class Command :
 
     def generate_objc_mesg_def(self):
         objc_dir = self.args.objcdir
-        objc_file_name = os.path.join( objc_dir, 'rzfit_objc_reference_mesg.m' )
-        objc_header = 'rzfit_objc_reference_mesg.h'
+        objc_file_name = os.path.join( objc_dir, 'rzfit_c_reference_mesg.c' )
+        objc_header = 'rzfit_c_reference_mesg.h'
         objc_header_name = os.path.join( objc_dir, objc_header )
         logging.info( 'Writing {}'.format( objc_file_name ) )
         oof = open( objc_file_name, 'w')
@@ -1930,43 +1867,29 @@ class Command :
         ooh.write( '\n'.join( rv ) )
 
     def generate_objc_file(self):
+        # Plain C (no Foundation) so the library builds on Linux. Only the field info
+        # tables are needed in C: names and enum strings come from the generated Swift.
         objc_dir = self.args.objcdir
-        objc_file_name = os.path.join( objc_dir, 'rzfit_objc_map.m' )
-        objc_header = 'rzfit_objc_map.h'
-        
+        objc_file_name = os.path.join( objc_dir, 'rzfit_c_field_info.c' )
+        objc_header = 'rzfit_c_field_info.h'
+
         logging.info( 'Writing {}'.format( objc_file_name ) )
-        
+
         oof = open( objc_file_name, 'w')
 
         rv = [
             '// This file is auto generated, Do not edit',
             '',
-            '@import Foundation;',
             '#include "{}"'.format( objc_header ),
-            ''
-            '#pragma mark - types conversion section\n',
+            '',
+            '// MARK: - message field info',
         ]
-                         
-        for (n,t) in self.context.types.items():
-            if t.name != 'mesg_num':
-                rv.extend( t.objc_func_to_string() )
 
-        rv.append( '#pragma mark - message field info' )
-        
         for (n,m) in self.context.messages.items():
             rv.extend( m.objc_func_field_info(self.context) )
 
-        rv.append( '#pragma mark - message field name conversion section' )
+        rv.append( '// MARK: - public section' )
 
-        for (n,m) in self.context.messages.items():
-            rv.extend( m.objc_func_field_num_to_string(self.context) )
-
-        rv.append( '#pragma mark - public section' )
-
-        rv.extend( self.context.types['mesg_num'].objc_func_to_string(fileprivate=False) )
-        rv.extend( self.context.objc_func_unit_to_string() )
-        rv.extend( self.context.objc_func_field_num_to_string() )
-        rv.extend( self.context.objc_func_type_to_string() )
         rv.extend( self.context.objc_func_field_info() )
 
         oof.write( '\n'.join( rv ) )
@@ -2000,7 +1923,7 @@ if __name__ == "__main__":
     commands = {
         'message':{'attr':'cmd_message','help':'Show message information'},
         'type':{'attr':'cmd_type','help':'Show type information'},
-        'generate':{'attr':'cmd_generate','help':'Generate swift and objective c files'},
+        'generate':{'attr':'cmd_generate','help':'Generate swift and c files'},
     }
     
     description = "\n".join( [ '  {}: {}'.format( k,v['help'] ) for (k,v) in commands.items() ] )
@@ -2010,7 +1933,7 @@ if __name__ == "__main__":
     parser.add_argument( 'command', metavar='Command', help = 'command to execute:\n' + description )
     parser.add_argument( 'profile', default = 'Profile.xlsx' )
     parser.add_argument( '-a', '--annotate',   action='store_true', default=False, help = 'Annotate source code with generating code location info' )
-    parser.add_argument( '-o', '--objcdir',   default = '../Sources/FitFileParserObjc' )
+    parser.add_argument( '-o', '--objcdir',   default = '../Sources/FitFileParserC' )
     parser.add_argument( '-s', '--swiftdir',  default = '../Sources/FitFileParser' )
     parser.add_argument( '-m', '--message',  default = None , help = 'messages separated by + as string or message number')
     parser.add_argument( '-t', '--type',  default = None, help = 'types separated by + as string or type number' )

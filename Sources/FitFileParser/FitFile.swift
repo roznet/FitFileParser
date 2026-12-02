@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import FitFileParserObjc
+import FitFileParserC
 
 public typealias FitMessageType = FIT_MESG_NUM
 public typealias FitFieldKey = String
@@ -15,87 +15,6 @@ public typealias FitFieldKey = String
 extension String {
     public func isFitDeveloperField() -> Bool {
         return self.hasPrefix("developer_")
-    }
-}
-
-extension FitInterpretMesg {
-    func build_fit_message() -> FitMessage{
-        var doubles : [String:Double] = [:]
-        var strings : [String:String] = [:]
-        var dates   : [String:Date]   = [:]
-        
-        // Read the fields in place through a pointer to the objc ivar: going through the `fields`
-        // property copies the whole struct on every access, and pointers taken with
-        // withUnsafeMutablePointer(to: &self.fields...) dangle once the closure returns
-        let fields_ptr = self.fieldsPointer()
-        let global_mesg_num = fields_ptr.pointee.global_mesg_num
-        let string_count = fields_ptr.pointee.string_count
-        let double_count = fields_ptr.pointee.double_count
-        let date_count = fields_ptr.pointee.date_count
-        let base = UnsafeRawPointer(fields_ptr)
-        func lookup<T>(_ path: PartialKeyPath<FIT_INTERP_FIELD>, _ type: T.Type) -> UnsafePointer<T> {
-            return (base + MemoryLayout<FIT_INTERP_FIELD>.offset(of: path)!).assumingMemoryBound(to: T.self)
-        }
-
-        let string_fields_lookup = lookup(\FIT_INTERP_FIELD.string_fields, FIT_UINT16.self)
-        let double_fields_lookup = lookup(\FIT_INTERP_FIELD.double_fields, FIT_UINT16.self)
-        let date_fields_lookup = lookup(\FIT_INTERP_FIELD.date_fields, FIT_UINT16.self)
-
-        let string_values_lookup = lookup(\FIT_INTERP_FIELD.string_values, FIT_UINT32.self)
-        let string_types_lookup = lookup(\FIT_INTERP_FIELD.string_types, FIT_UINT8.self)
-        let double_values_lookup = lookup(\FIT_INTERP_FIELD.double_values, Double.self)
-        let date_values_lookup = lookup(\FIT_INTERP_FIELD.date_values, TimeInterval.self)
-
-        var incomplete : [Int] = []
-        for ii  in 0..<string_count{
-            let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
-                                                        field_num: string_fields_lookup[i],
-                                                        strings: strings)
-            if field != "__INCOMPLETE__" {
-                let fit_type : FIT_UINT8 = string_types_lookup[i]
-                let val : FIT_UINT32 = string_values_lookup[i]
-                if fit_type == FIT_TYPE_DYNAMIC_STRING {
-                    let str : String = self.dynamicStrings[Int(val)]
-                    strings[field] = str
-                }else{
-                    strings[field] = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
-                }
-            }
-            else{
-                incomplete.append( i )
-            }
-        }
-        for i in incomplete{
-            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
-                                                        field_num: string_fields_lookup[i],
-                                                        strings: strings)
-            if field != "__INCOMPLETE__" {
-                let fit_type : FIT_UINT8 = string_types_lookup[i]
-                let val : FIT_UINT32 = string_values_lookup[i]
-                // we know it can't be dynamic string if in incomplete
-                strings[field] = rzfit_swift_string_for_type(fit_type: fit_type, val: val)
-            }
-        }
-        
-        for ii in 0..<double_count{
-            let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
-                                                        field_num: double_fields_lookup[i],
-                                                        strings: strings)
-            doubles[field] = double_values_lookup[i]
-        }
-        for ii in 0..<date_count{
-            let i = Int(ii)
-            let field = rzfit_swift_field_num_to_string(mesg_num: global_mesg_num,
-                                                        field_num: date_fields_lookup[i],
-                                                        strings: strings)
-            dates[field] = Date(timeIntervalSinceReferenceDate: date_values_lookup[i])
-        }
-
-
-        let fmesg = FitMessage(mesg_num: global_mesg_num, mesg_values: doubles, mesg_enums: strings, mesg_dates: dates)
-        return fmesg
     }
 }
 
@@ -148,20 +67,23 @@ public class FitFile {
     /// Main constructor  that will parse the fit file and organize all the data in swift structures
     /// - Parameter data: data in fit format
     public init( data : Data, parsingType : ParsingType = .fast){
-        var state : FIT_CONVERT_STATE = FIT_CONVERT_STATE()
+        // FIT_CONVERT_STATE holds a 64 KB message buffer: keep it off the stack
+        let state = UnsafeMutablePointer<FIT_CONVERT_STATE>.allocate(capacity: 1)
+        UnsafeMutableRawPointer(state).initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<FIT_CONVERT_STATE>.size)
+        defer { state.deallocate() }
         var convert_return : FIT_CONVERT_RETURN = FIT_CONVERT_CONTINUE
         
-        let dev_parser = FitDevDataParser(&state, knownUnits: rzfit_swift_known_units())
+        let dev_parser = FitDevDataParser(knownUnits: rzfit_swift_known_units())
         
         fit_set_reference_mesg_defs()
         
-        FitConvert_Init(&state, FIT_TRUE)
-        dev_parser.initState(&state)
+        FitConvert_Init(state, FIT_TRUE)
+        dev_parser.initState(state)
         switch parsingType {
         case .fast:
-            state.raw_mesg = 0;
+            state.pointee.raw_mesg = 0;
         case .generic:
-            state.raw_mesg = 1;
+            state.pointee.raw_mesg = 1;
         }
         
         var bldmsg : [FitMessage] = []
@@ -175,39 +97,43 @@ public class FitFile {
             data.withUnsafeBytes({ (ptrBuffer: UnsafeRawBufferPointer) in
                 if let ptr = ptrBuffer.baseAddress {
                     repeat {
-                        convert_return = FitConvert_Read(&state, ptr, FIT_UINT32(data.count))
+                        convert_return = FitConvert_Read(state, ptr, FIT_UINT32(data.count))
                         
                         switch convert_return {
                         case FIT_CONVERT_MESSAGE_AVAILABLE:
-                            let mesg = FitConvert_GetMessageNumber(&state)
+                            let mesg = FitConvert_GetMessageNumber(state)
                             if !bldmsgnum.contains(mesg){
                                 bldmsgnum.insert(mesg)
                                 bldmsgnumorder.append(mesg)
                             }
-                            if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(&state) {
+                            if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(state) {
                                 if( mesg == FitMessageType.field_description){
-                                    dev_parser.recordDeveloperField(uptr)
+                                    if state.pointee.raw_mesg == 1 {
+                                        // raw mode keeps the fields in file order: rebuild the struct
+                                        var desc = FIT_FIELD_DESCRIPTION_MESG()
+                                        if fit_interp_to_reference(state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
+                                            dev_parser.recordDeveloperField(desc)
+                                        }
+                                    } else {
+                                        dev_parser.recordDeveloperField(UnsafeRawPointer(uptr).loadUnaligned(as: FIT_FIELD_DESCRIPTION_MESG.self))
+                                    }
                                     if let _devunits = dev_parser.units(),
-                                       let _devnative = dev_parser.nativeFields() as? [FitFieldKey:Int]{
+                                       let _devnative = dev_parser.nativeFields() {
                                         devunits = _devunits
                                         devnative = _devnative
                                     }
                                 }
-                                if( state.raw_mesg == 1){
-                                    if interp.interpret(&state){
+                                if( state.pointee.raw_mesg == 1){
+                                    if interp.interpret(state){
                                         let fmesg = interp.build_fit_message()
-                                        if let dev = dev_parser.parseData() as? [FitFieldKey:Double]{
-                                            fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
-                                        }
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }
                                 }else{
                                     if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
                                     {
-                                        if let dev = dev_parser.parseData() as? [FitFieldKey:Double]{
-                                            fmesg.addDevFieldValues(fields: dev, units: devunits, native: devnative)
-                                        }
+                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
                                         
                                         bldmsg.append(fmesg)
                                     }

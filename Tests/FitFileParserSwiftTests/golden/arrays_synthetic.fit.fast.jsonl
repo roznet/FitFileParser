@@ -1,0 +1,4 @@
+{"index":0,"mesg_num":0,"message":"file_id","fields":{"manufacturer":{"name":"development"},"time_created":{"time":1731065600},"type":{"name":"activity"}}}
+{"index":1,"mesg_num":27,"message":"workout_step","fields":{"duration_time":{"value":600,"unit":"s"},"duration_type":{"name":"time"},"message_index":{"name":"message_index_0"},"message_index_value":{"value":0}}}
+{"index":2,"mesg_num":30,"message":"weight_scale","fields":{"timestamp":{"time":1731065604},"weight":{"value":75.8,"unit":"kg"}}}
+{"index":3,"mesg_num":30,"message":"weight_scale","fields":{"timestamp":{"time":1731065605},"weight":{"name":"calculating"}}}

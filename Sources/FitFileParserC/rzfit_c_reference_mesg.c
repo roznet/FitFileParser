@@ -1,6 +1,6 @@
 // This file is auto generated, Do not edit
 
-#include "rzfit_objc_reference_mesg.h"
+#include "rzfit_c_reference_mesg.h"
 #include "fit_convert.h"
 
 // The decoder copies each message into a buffer of FIT_MESG_SIZE bytes and keeps

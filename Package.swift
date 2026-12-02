@@ -1,4 +1,4 @@
-// swift-tools-version:5.3
+// swift-tools-version:5.5
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
@@ -13,25 +13,34 @@ let package = Package(
         .library(
             name: "FitFileParser",
             targets: ["FitFileParser"]),
+        .executable(
+            name: "fitjson",
+            targets: ["fitjson"]),
     ],
     dependencies: [
-        // Dependencies declare other packages that this package depends on.
-        // .package(url: /* package url */, from: "1.0.0"),
+        // No dependencies on purpose: the library and fitjson must build anywhere Swift does.
     ],
     targets: [
         // Targets are the basic building blocks of a package. A target can define a module or a test suite.
         // Targets can depend on other targets in this package, and on products in packages this package depends on.
         .target(
-            name: "FitFileParserObjc",
+            name: "FitFileParserC",
             dependencies: []),
         .target(
             name: "FitFileParser",
-            dependencies: ["FitFileParserObjc"]),
+            dependencies: ["FitFileParserC"]),
+        // JSON output shared by fitjson and the golden tests. Not a product: internal to the package.
+        .target(
+            name: "FitJSONCore",
+            dependencies: ["FitFileParser"]),
+        .executableTarget(
+            name: "fitjson",
+            dependencies: ["FitFileParser", "FitJSONCore"]),
         .testTarget(
             name: "FitFileParserSwiftTests",
-            dependencies: ["FitFileParser"],
-            exclude: [ "samples"] 
+            dependencies: ["FitFileParser", "FitJSONCore"],
+            exclude: [ "samples", "golden" ]
         )
-        
+
     ]
 )

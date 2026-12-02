@@ -21,9 +21,12 @@
 #define FIT_CONVERT_H
 
 #include "fit.h"
-#include "rzfit_objc_reference_mesg.h"
+#include "rzfit_c_reference_mesg.h"
 
-#define FIT_MESG_SIZE       254
+// local patch: a message can be 255 fields of 255 bytes. 254 (the SDK default, enough for the
+// generated structs) made .generic drop every field past byte 254 of larger messages, like the
+// 275 byte sessions of recent watches. The state is large: allocate it on the heap.
+#define FIT_MESG_SIZE       65535
 #define FIT_MESG_DEF_SIZE   278
 // A definition message declares its number of fields in one byte, so 255 is the most a file can
 // define. The table must hold that many: the generic (raw_mesg) path keeps every field from the file,
@@ -74,6 +77,15 @@ typedef struct
    FIT_UINT8 num;
 } FIT_FIELD_CONVERT;
 
+// local patch: one developer field of a definition message
+#define FIT_CONVERT_MAX_DEV_FIELDS 255
+typedef struct
+{
+   FIT_UINT8 field_num;            // field_definition_number in its field_description
+   FIT_UINT8 size;                 // bytes in each data message
+   FIT_UINT8 developer_data_index; // which developer_data_id (application)
+} FIT_CONVERT_DEV_FIELD_DEF;
+
 typedef struct
 {
    FIT_UINT8 reserved_1;
@@ -105,12 +117,18 @@ typedef struct
    FIT_BOOL raw_mesg;
    FIT_UINT8 mesg_index;
    FIT_UINT16 mesg_sizes[FIT_MAX_LOCAL_MESGS];
-   FIT_UINT8 dev_data_sizes[FIT_MAX_LOCAL_MESGS];
+   // local patch: total developer data size per local message (up to 255 fields of 255 bytes,
+   // so 16 bits: a FIT_UINT8 wrapped and lost the position in the stream)
+   FIT_UINT16 dev_data_sizes[FIT_MAX_LOCAL_MESGS];
+   // local patch: the developer field definitions of each local message, to decode its
+   // developer data by definition (as the Garmin SDKs do) rather than by position
+   FIT_UINT8 dev_field_counts[FIT_MAX_LOCAL_MESGS];
+   FIT_CONVERT_DEV_FIELD_DEF dev_field_defs[FIT_MAX_LOCAL_MESGS][FIT_CONVERT_MAX_DEV_FIELDS];
    FIT_UINT16 mesg_offset;
    FIT_UINT8 num_fields;
    FIT_UINT8 field_num;
    FIT_UINT8 field_index;
-   FIT_UINT8 field_offset;
+   FIT_UINT16 field_offset; // local patch: 16 bits, it also counts developer data bytes
    #if defined(FIT_CONVERT_TIME_RECORD)
       FIT_UINT8 last_time_offset;
    #endif
@@ -212,6 +230,15 @@ typedef struct
    const FIT_UINT8 *FitConvert_GetMessageData(FIT_CONVERT_STATE *state);
 #else
    const FIT_UINT8 *FitConvert_GetMessageData(void);
+#endif
+
+#if defined(FIT_CONVERT_MULTI_THREAD)
+   // local patch: developer field definitions of the message just decoded
+   FIT_UINT8 FitConvert_GetDevFieldCount(const FIT_CONVERT_STATE *state);
+   const FIT_CONVERT_DEV_FIELD_DEF *FitConvert_GetDevFieldDefs(const FIT_CONVERT_STATE *state);
+   // local patch: FIT_TRUE if the developer data of that message is in the other byte order
+   // (the bytes are kept as in the file: the base types come from the field_descriptions)
+   FIT_BOOL FitConvert_IsDevDataSwapped(const FIT_CONVERT_STATE *state);
 #endif
 
 ///////////////////////////////////////////////////////////////////////

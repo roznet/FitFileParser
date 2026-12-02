@@ -1,7 +1,9 @@
 import XCTest
+#if canImport(CoreLocation)
 import CoreLocation
+#endif
 @testable import FitFileParser
-@testable import FitFileParserObjc
+@testable import FitFileParserC
 
 final class FitFileParserSwiftTests: XCTestCase {
     
@@ -199,10 +201,6 @@ final class FitFileParserSwiftTests: XCTestCase {
             }
         }
     }
-    static var allTests = [
-        ("testParsingPerformance", testParsingPerformance),
-        ("testStringForTypeOutOfRangeFallsBack", testStringForTypeOutOfRangeFallsBack),
-    ]
 }
 
 extension FitFileParserSwiftTests {
@@ -267,5 +265,39 @@ extension FitFileParserSwiftTests {
         // the fields that fit are still decoded in .generic
         let fit = FitFile(data: makeFitFile(globalMesgNum: 18, fields: 255, size: 1), parsingType: .generic)
         XCTAssertGreaterThan(fit.messages.first?.interpretedFieldKeys().count ?? 0, 91)
+    }
+}
+
+extension FitFileParserSwiftTests {
+    /// Developer fields are decoded with each message's own definition, matched to their
+    /// field_description by developer data index and field number, as the Garmin SDKs do.
+    /// devfields_synthetic.fit (scripts/make-synthetic-samples.py) has two applications, record
+    /// developer fields in another order than their descriptions with a string first, a record
+    /// without developer data, and a uint32 above 2^31. Values checked with the Garmin Python SDK.
+    func testDeveloperFieldsByDefinition() {
+        let path = self.findResource(name: "devfields_synthetic.fit")
+        for mode in [FitFile.ParsingType.fast, FitFile.ParsingType.generic] {
+            guard let fit = FitFile(file: path, parsingType: mode) else {
+                XCTFail("cannot parse devfields_synthetic.fit")
+                continue
+            }
+            let records = fit.messages(forMessageType: .record)
+            XCTAssertEqual(records.count, 3, "\(mode)")
+            guard records.count == 3 else { continue }
+
+            XCTAssertEqual(records[0].interpretedField(key: "developer_Alpha")?.valueUnit?.value, 250, "\(mode)")
+            XCTAssertEqual(records[0].interpretedField(key: "developer_Alpha")?.valueUnit?.unit, "watts", "\(mode)")
+            XCTAssertEqual(records[0].interpretedField(key: "developer_Beta")?.valueUnit?.value, 90, "\(mode)")
+            XCTAssertEqual(records[1].interpretedField(key: "developer_Alpha")?.valueUnit?.value, 251, "\(mode)")
+            XCTAssertEqual(records[1].interpretedField(key: "developer_Beta")?.valueUnit?.value, 91, "\(mode)")
+            // Gamma has no native message but is not in the record definitions
+            XCTAssertNil(records[0].interpretedField(key: "developer_Gamma"), "\(mode)")
+            // the third record has no developer data: nothing carried over from the previous one
+            XCTAssertEqual(records[2].interpretedFieldKeys().filter { $0.isFitDeveloperField() }, [], "\(mode)")
+
+            let lap = fit.messages(forMessageType: .lap).first
+            XCTAssertEqual(lap?.interpretedField(key: "developer_LapThing")?.valueUnit?.value, 3_000_000_000, "\(mode)")
+            XCTAssertEqual(lap?.interpretedField(key: "developer_Gamma")?.valueUnit?.value, -5, "\(mode)")
+        }
     }
 }
