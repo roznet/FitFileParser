@@ -116,7 +116,8 @@ public class FitDevDataParser {
         return rv
     }
 
-    /// A scalar numeric value, nil if invalid, or for strings, arrays and unknown types.
+    /// A numeric value (the first element of an array), nil if invalid, or for strings and
+    /// unknown types.
     /// Invalid values are the FIT ones for each base type (0 for the z types).
     /// swapped: the bytes are in the other byte order.
     private static func value(_ raw: UnsafeRawPointer, size: Int, baseType: FIT_UINT8, swapped: Bool) -> Double? {
@@ -125,7 +126,7 @@ public class FitDevDataParser {
             return swapped ? v.byteSwapped : v
         }
         func load<T: FixedWidthInteger>(_ type: T.Type, invalid: T) -> Double? {
-            guard size == MemoryLayout<T>.size else { return nil }
+            guard size >= MemoryLayout<T>.size else { return nil }
             let v = bytes(T.self)
             return v == invalid ? nil : Double(v)
         }
@@ -156,11 +157,11 @@ public class FitDevDataParser {
             return load(FIT_UINT64.self, invalid: 0)
         case FIT_FIT_BASE_TYPE_FLOAT32:
             // invalid is all bits set (a NaN): compare the bits
-            guard size == 4 else { return nil }
+            guard size >= 4 else { return nil }
             let bits = bytes(FIT_UINT32.self)
             return bits == FIT_UINT32.max ? nil : Double(Float(bitPattern: bits))
         case FIT_FIT_BASE_TYPE_FLOAT64:
-            guard size == 8 else { return nil }
+            guard size >= 8 else { return nil }
             let bits = bytes(FIT_UINT64.self)
             return bits == FIT_UINT64.max ? nil : Double(bitPattern: bits)
         default:

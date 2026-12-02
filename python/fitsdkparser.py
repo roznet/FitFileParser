@@ -867,7 +867,8 @@ class Field:
         if self.offset and ',' not in str(self.offset):
             offset = self.offset
             report = True
-        if self.type_name and self.type_name in ctx.types:
+        # a type with no values (localtime_into_day) is a plain number
+        if self.type_name and self.type_name in ctx.types and ctx.types[ self.type_name ].values:
             fit_type = ctx.types[ self.type_name ].type_num
             if self.type_name == 'date_time' or self.type_name == 'local_date_time':
                 flags = FIT_FLAG_DATE

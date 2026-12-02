@@ -28,6 +28,7 @@ Known conventions, counted apart:
 - field_description: ours name fit_base_type_id, native_mesg_num and native_field_num
 - string arrays (sport.name): ours keep the first string
 - invalid developer values: ours drop them, Garmin keeps them (ex: uint16 65535)
+- developer arrays: ours keep the first element
 - developer string fields: not supported on our side (developer values are numbers)
 """
 import argparse
@@ -139,10 +140,14 @@ def classify(message, k, gfields, ofields, dev_types):
         return 'convention: named field_description'
     if isinstance(g, list) and g and isinstance(g[0], str) and o == g[0]:
         return 'convention: first string of a string array'
+    if k.startswith('developer_') and isinstance(g, list) and g and o is not None and same(g[0], o):
+        return 'convention: first element of a developer array'
     if k.startswith('developer_') and k in gfields and k not in ofields:
         base = dev_types.get(k)
         if base == 0x07:
             return 'convention: developer string not supported'
+        if isinstance(g, float) and math.isnan(g):
+            return 'convention: invalid developer value dropped'
         if base in DEV_INVALID and g == DEV_INVALID[base]:
             return 'convention: invalid developer value dropped'
     if k not in ofields:

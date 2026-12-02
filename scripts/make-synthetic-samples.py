@@ -149,13 +149,13 @@ def bigendian():
     records += definition(1, 207, [(3, 1, UINT8)]) + data(1, struct.pack('<B', 0))
     records += definition(2, 206, [(0, 1, UINT8), (1, 1, UINT8), (2, 1, UINT8), (3, 16, STRING),
                                    (8, 8, STRING), (14, 2, UINT16), (15, 1, UINT8)])
-    for num, base, name in ((0, UINT16, 'Short'), (1, SINT32, 'Long'), (2, FLOAT32, 'Float')):
+    for num, base, name in ((0, UINT16, 'Short'), (1, SINT32, 'Long'), (2, FLOAT32, 'Float'), (3, UINT16, 'Pair')):
         records += data(2, struct.pack('<BBB', 0, num, base) + string(name, 16) + string('u', 8) + struct.pack('<HB', 20, 0xFF))
-    dev = [(0, 2, 0), (1, 4, 0), (2, 4, 0)]
+    dev = [(0, 2, 0), (1, 4, 0), (2, 4, 0), (3, 4, 0)]  # Pair: an array of two
     # distance (5) uint32 scale 100, in both byte orders
     for local, order in ((3, '>'), (4, '<')):
         records += definition(local, 20, [(253, 4, UINT32), (5, 4, UINT32)], dev, big_endian=order == '>')
-        records += data(local, struct.pack(order + 'IIHif', FIT_EPOCH_TIME + local, 12345, 300, -70000, 1.5))
+        records += data(local, struct.pack(order + 'IIHifHH', FIT_EPOCH_TIME + local, 12345, 300, -70000, 1.5, 7, 8))
     return records
 
 

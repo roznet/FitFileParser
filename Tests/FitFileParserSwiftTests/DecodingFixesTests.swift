@@ -257,7 +257,19 @@ extension DecodingFixesTests {
                 XCTAssertEqual(number(record.interpretedField(key: "developer_Short")), 300, "\(mode) \(i)")
                 XCTAssertEqual(number(record.interpretedField(key: "developer_Long")), -70000, "\(mode) \(i)")
                 XCTAssertEqual(number(record.interpretedField(key: "developer_Float")), 1.5, "\(mode) \(i)")
+                // a developer array keeps its first element, as 1.5.2 did (Garmin [7, 8])
+                XCTAssertEqual(number(record.interpretedField(key: "developer_Pair")), 7, "\(mode) \(i)")
             }
         }
+    }
+}
+
+extension DecodingFixesTests {
+    /// localtime_into_day is a type without values, a number of seconds: .generic gave a name
+    /// ("localtime_into_day_82800"). Garmin: 82800 and 21600.
+    func testTypeWithoutValuesIsANumber() throws {
+        let profile = try XCTUnwrap(parse("running.fit", .generic).messages(forMessageType: .user_profile).first)
+        XCTAssertEqual(number(profile.interpretedField(key: "sleep_time")), 82800)
+        XCTAssertEqual(number(profile.interpretedField(key: "wake_time")), 21600)
     }
 }
