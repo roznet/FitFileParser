@@ -242,3 +242,22 @@ extension DecodingFixesTests {
         XCTAssertEqual(real.messages(forMessageType: .workout_step).first?.interpretedField(key: "duration_time")?.valueUnit?.value, 600)
     }
 }
+
+extension DecodingFixesTests {
+    // MARK: - byte order (bigendian_synthetic.fit, scripts/make-synthetic-samples.py)
+
+    /// Developer values of a big-endian message were not byte swapped, unlike its ordinary
+    /// fields. Garmin: 300, -70000 and 1.5 in both records.
+    func testBigEndianDeveloperFields() throws {
+        for mode in [FitFile.ParsingType.fast, .generic] {
+            let records = try parse("bigendian_synthetic.fit", mode).messages(forMessageType: .record)
+            XCTAssertEqual(records.count, 2, "\(mode)")
+            for (i, record) in records.enumerated() {
+                XCTAssertEqual(number(record.interpretedField(key: "distance")), 123.45, "\(mode) \(i)")
+                XCTAssertEqual(number(record.interpretedField(key: "developer_Short")), 300, "\(mode) \(i)")
+                XCTAssertEqual(number(record.interpretedField(key: "developer_Long")), -70000, "\(mode) \(i)")
+                XCTAssertEqual(number(record.interpretedField(key: "developer_Float")), 1.5, "\(mode) \(i)")
+            }
+        }
+    }
+}

@@ -654,6 +654,11 @@ const FIT_CONVERT_DEV_FIELD_DEF *FitConvert_GetDevFieldDefs(const FIT_CONVERT_ST
 {
    return state->dev_field_defs[state->mesg_index];
 }
+
+FIT_BOOL FitConvert_IsDevDataSwapped(const FIT_CONVERT_STATE *state)
+{
+   return (state->convert_table[state->mesg_index].arch & FIT_ARCH_ENDIAN_MASK) != (Fit_GetArch() & FIT_ARCH_ENDIAN_MASK) ? FIT_TRUE : FIT_FALSE;
+}
 #endif
 
 ///////////////////////////////////////////////////////////////////////

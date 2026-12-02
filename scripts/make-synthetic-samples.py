@@ -19,6 +19,9 @@ Tests/FitFileParserSwiftTests/samples/arrays_synthetic.fit exercises arrays and 
 (testArraysKeepPositionsAndNames, testSubFieldScaleWithLaterReference):
 - an enum array (set.category) and numeric arrays with an invalid element in the middle
 - a sub-field (workout_step.duration_time, scale 1000) whose reference field comes after it
+
+Tests/FitFileParserSwiftTests/samples/bigendian_synthetic.fit has a big-endian record with
+ordinary and developer fields, then a little-endian one (testBigEndianDeveloperFields)
 """
 import os
 import struct
@@ -39,13 +42,14 @@ def crc16(data, crc=0):
 
 
 # base types: (id, struct format, size)
-ENUM, UINT8, SINT32, UINT32, UINT16, STRING, BYTE = 0x00, 0x02, 0x85, 0x86, 0x84, 0x07, 0x0D
+ENUM, UINT8, SINT32, UINT32, UINT16, STRING, BYTE, FLOAT32 = 0x00, 0x02, 0x85, 0x86, 0x84, 0x07, 0x0D, 0x88
 
 
-def definition(local, global_num, fields, dev_fields=()):
+def definition(local, global_num, fields, dev_fields=(), big_endian=False):
     """fields: [(field_num, size, base_type)], dev_fields: [(field_num, size, dev_index)]"""
     header = 0x40 | local | (0x20 if dev_fields else 0)
-    out = struct.pack('<BBBHB', header, 0, 0, global_num, len(fields))
+    out = struct.pack('<BBB', header, 0, 1 if big_endian else 0)
+    out += struct.pack('>HB' if big_endian else '<HB', global_num, len(fields))
     for num, size, base in fields:
         out += struct.pack('<BBB', num, size, base)
     if dev_fields:
@@ -140,5 +144,21 @@ def arrays():
     return records
 
 
+def bigendian():
+    records = file_id()
+    records += definition(1, 207, [(3, 1, UINT8)]) + data(1, struct.pack('<B', 0))
+    records += definition(2, 206, [(0, 1, UINT8), (1, 1, UINT8), (2, 1, UINT8), (3, 16, STRING),
+                                   (8, 8, STRING), (14, 2, UINT16), (15, 1, UINT8)])
+    for num, base, name in ((0, UINT16, 'Short'), (1, SINT32, 'Long'), (2, FLOAT32, 'Float')):
+        records += data(2, struct.pack('<BBB', 0, num, base) + string(name, 16) + string('u', 8) + struct.pack('<HB', 20, 0xFF))
+    dev = [(0, 2, 0), (1, 4, 0), (2, 4, 0)]
+    # distance (5) uint32 scale 100, in both byte orders
+    for local, order in ((3, '>'), (4, '<')):
+        records += definition(local, 20, [(253, 4, UINT32), (5, 4, UINT32)], dev, big_endian=order == '>')
+        records += data(local, struct.pack(order + 'IIHif', FIT_EPOCH_TIME + local, 12345, 300, -70000, 1.5))
+    return records
+
+
 write('devfields_synthetic.fit', devfields())
 write('arrays_synthetic.fit', arrays())
+write('bigendian_synthetic.fit', bigendian())

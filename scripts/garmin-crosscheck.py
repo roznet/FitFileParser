@@ -8,7 +8,9 @@ Needs `pip install garmin-fit-sdk`. Messages are matched by type and order. For 
 (message, field) it counts values that agree, differ, or are only in one of the two, and
 prints the fields with differences, with examples. The exit status is 1 if any value
 differs, or is only on one side, beyond the known conventions below, so it works as a test
-(scripts/crosscheck.sh runs it on all the samples). Known conventions, counted apart:
+(scripts/crosscheck.sh runs it on all the samples). Not compared: .fast, messages the Garmin
+profile does not name, and main fields that we replace by a sub-field.
+Known conventions, counted apart:
 - times: ours are UTC epoch seconds, Garmin's FIT seconds (+631065600)
 - positions: ours are merged into one degrees field (`position`), Garmin's are semicircles
 - arrays: ours are "a|b|c" strings, Garmin's lists

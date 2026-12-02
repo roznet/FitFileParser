@@ -236,6 +236,9 @@ typedef struct
    // local patch: developer field definitions of the message just decoded
    FIT_UINT8 FitConvert_GetDevFieldCount(const FIT_CONVERT_STATE *state);
    const FIT_CONVERT_DEV_FIELD_DEF *FitConvert_GetDevFieldDefs(const FIT_CONVERT_STATE *state);
+   // local patch: FIT_TRUE if the developer data of that message is in the other byte order
+   // (the bytes are kept as in the file: the base types come from the field_descriptions)
+   FIT_BOOL FitConvert_IsDevDataSwapped(const FIT_CONVERT_STATE *state);
 #endif
 
 ///////////////////////////////////////////////////////////////////////

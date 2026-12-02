@@ -99,6 +99,7 @@ public class FitDevDataParser {
             return rv
         }
         let available = min(Int(state.pointee.dev_data_buffer_index), FitDevDataParser.devDataBufferSize)
+        let swapped = FitConvert_IsDevDataSwapped(state) == FIT_TRUE
         var offset = 0
         for i in 0..<count {
             let def = defs[i]
@@ -106,7 +107,7 @@ public class FitDevDataParser {
             defer { offset += size }
             guard offset + size <= available,
                   let desc = descriptions[Key(developerDataIndex: def.developer_data_index, fieldNumber: def.field_num)],
-                  let value = FitDevDataParser.value(UnsafeRawPointer(devDataBuffer + offset), size: size, baseType: desc.fit_base_type_id),
+                  let value = FitDevDataParser.value(UnsafeRawPointer(devDataBuffer + offset), size: size, baseType: desc.fit_base_type_id, swapped: swapped),
                   let name = FitDevDataParser.nativeName(desc) ?? FitDevDataParser.fieldName(desc) else {
                 continue
             }
@@ -117,10 +118,15 @@ public class FitDevDataParser {
 
     /// A scalar numeric value, nil if invalid, or for strings, arrays and unknown types.
     /// Invalid values are the FIT ones for each base type (0 for the z types).
-    private static func value(_ raw: UnsafeRawPointer, size: Int, baseType: FIT_UINT8) -> Double? {
+    /// swapped: the bytes are in the other byte order.
+    private static func value(_ raw: UnsafeRawPointer, size: Int, baseType: FIT_UINT8, swapped: Bool) -> Double? {
+        func bytes<T: FixedWidthInteger>(_ type: T.Type) -> T {
+            let v = raw.loadUnaligned(as: T.self)
+            return swapped ? v.byteSwapped : v
+        }
         func load<T: FixedWidthInteger>(_ type: T.Type, invalid: T) -> Double? {
             guard size == MemoryLayout<T>.size else { return nil }
-            let v = raw.loadUnaligned(as: T.self)
+            let v = bytes(T.self)
             return v == invalid ? nil : Double(v)
         }
         switch baseType {
@@ -151,11 +157,11 @@ public class FitDevDataParser {
         case FIT_FIT_BASE_TYPE_FLOAT32:
             // invalid is all bits set (a NaN): compare the bits
             guard size == 4 else { return nil }
-            let bits = raw.loadUnaligned(as: FIT_UINT32.self)
+            let bits = bytes(FIT_UINT32.self)
             return bits == FIT_UINT32.max ? nil : Double(Float(bitPattern: bits))
         case FIT_FIT_BASE_TYPE_FLOAT64:
             guard size == 8 else { return nil }
-            let bits = raw.loadUnaligned(as: FIT_UINT64.self)
+            let bits = bytes(FIT_UINT64.self)
             return bits == FIT_UINT64.max ? nil : Double(bitPattern: bits)
         default:
             return nil
