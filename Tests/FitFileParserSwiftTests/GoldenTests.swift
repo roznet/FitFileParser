@@ -97,6 +97,59 @@ final class GoldenTests: XCTestCase {
         }
     }
 
+    // MARK: - fitjson activity
+
+    static let activityVariants: [(name: String, options: FitActivity.Options)] = [
+        ("activity", FitActivity.Options()),
+        ("activity-norecords", FitActivity.Options(records: false)),
+    ]
+
+    func testActivityGoldenPublicSamples() throws {
+        let samples = testsDirectory.appendingPathComponent("samples")
+        let golden = testsDirectory.appendingPathComponent("golden")
+        for file in try fitFiles(in: samples) {
+            try checkActivity(file: file, goldenDirectory: golden, allowSummary: true)
+        }
+    }
+
+    func testActivityGoldenPrivateSamples() throws {
+        guard let path = ProcessInfo.processInfo.environment["FITFILEPARSER_PRIVATE_SAMPLES"], !path.isEmpty else {
+            throw XCTSkip("FITFILEPARSER_PRIVATE_SAMPLES is not set")
+        }
+        let directory = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        for file in try fitFiles(in: directory) {
+            try checkActivity(file: file, goldenDirectory: directory.appendingPathComponent("golden"), allowSummary: false)
+        }
+    }
+
+    /// `fitjson activity` output, with and without records: `<file>.<variant>.json`, or
+    /// `<file>.<variant>.summary.json` (hash and size) when it is larger than summaryThreshold.
+    func checkActivity(file: URL, goldenDirectory: URL, allowSummary: Bool) throws {
+        let fit = FitFile(data: try Data(contentsOf: file), parsingType: .generic)
+        for variant in GoldenTests.activityVariants {
+            let output = FitActivity.string(fit, options: variant.options)
+            let useSummary = allowSummary && output.utf8.count > GoldenTests.summaryThreshold
+            let actual = useSummary
+                ? "{\n\"sha256\":\(JSONFormat.string(SHA256.hex(output.utf8))),\n\"bytes\":\(output.utf8.count)\n}\n"
+                : output
+            let suffix = useSummary ? "summary.json" : "json"
+            let reference = goldenDirectory.appendingPathComponent("\(file.lastPathComponent).\(variant.name).\(suffix)")
+            if updating {
+                try FileManager.default.createDirectory(at: goldenDirectory, withIntermediateDirectories: true)
+                try actual.write(to: reference, atomically: true, encoding: .utf8)
+                continue
+            }
+            guard let expected = try? String(contentsOf: reference, encoding: .utf8) else {
+                XCTFail("missing reference \(reference.path); run with FITFILEPARSER_UPDATE_GOLDEN=1 to create it")
+                continue
+            }
+            if expected != actual {
+                XCTFail("\(file.lastPathComponent) \(variant.name): outputs differ (\(expected.utf8.count) bytes expected, \(actual.utf8.count) actual)"
+                        + "\n  actual output saved to " + saveActual(actual, name: reference.lastPathComponent))
+            }
+        }
+    }
+
     func saveActual(_ text: String, name: String) -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("fitfileparser-golden")
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

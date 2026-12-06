@@ -67,6 +67,28 @@ Alternatively you can use the convenience optional computed property to get the 
 ```
 
 
+## Command line: `fitjson`
+
+The package also builds `fitjson`, which turns a FIT file into JSON. It builds on macOS and Linux, and CI builds static Linux binaries (x86_64 and arm64) that need no Swift runtime.
+
+```
+fitjson activity <file|-> [--no-records] [--include-unknown]   the whole file as one JSON document
+fitjson dump     <file|-> [--mode generic|fast]                 every message and field, one JSON line each
+fitjson bench    <file> [-n iterations] [--only generic+activity]
+```
+
+`activity` (schema 1) groups every message by its FIT name under `messages`, puts the `record` messages in `records.columns` (one array per field, `null` where a record lacks it), and gives units once per message and field under `units`:
+
+```json
+{"schema":1,
+ "messages":{"session":[{"sport":"cycling","total_ascent":44,"training_load_peak":148.23,...}],
+             "time_in_zone":[{"hr_zone_high_boundary":[98,118,139,155,178,196],...}], ...},
+ "records":{"count":1755,"columns":{"timestamp":[1796110921,...],"heart_rate":[87,88,...],"position_lat":[51.47,...],...}},
+ "units":{"record":{"heart_rate":"bpm","position_lat":"degrees",...},...}}
+```
+
+Values keep FIT's names, with scale and offset applied: times are UTC epoch seconds, positions are degrees split into `_lat`/`_long`, arrays are JSON arrays and developer fields keep the `developer_` prefix. `--no-records` leaves out the records and other per-second messages (`hrv`, sensor data), for a summary of a few KB. `--include-unknown` adds the fields and messages the profile doesn't name.
+
 ## Approach
 
 This code builds upon the example c code from the official SDK and integrate it into swift to generate a native object with an array of messages made of native swift dictionaries. It adds support for developer fields and a  `.generic` parsing mode to process any message and field not predefined in the profile.

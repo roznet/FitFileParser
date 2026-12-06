@@ -127,7 +127,8 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         bool added_double = false;
         bool added_string = false;
         bool added_date   = false;
-        bool typed_array_field = false;
+        // 0: not an array, 1: array of typed values (named in swift), 2: numeric array
+        FIT_UINT8 array_kind_field = 0;
 
         if( base_type_num==7){ // String
             const char * start = (const char*)mesg_buf;
@@ -367,7 +368,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                 }
                 mesg_buf += base_type_size;
             }
-            typed_array_field = typed_array;
+            array_kind_field = in_array_string ? (typed_array ? 1 : 2) : 0;
             if( base_type_num == 13 && all_bytes_invalid ){
                 // every byte 0xFF: the field is invalid
                 if( in_array_string ){
@@ -386,7 +387,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         }
         else if( added_string ){
             if( fields->string_count < FIT_MAX_FIELD_COUNT ){
-                fields->string_is_array[ fields->string_count ] = typed_array_field;
+                fields->string_is_array[ fields->string_count ] = array_kind_field;
                 fields->string_fields[ fields->string_count ] = field_num;
                 fields->string_count++;
             }

@@ -2,7 +2,7 @@
 
 > Plan to build and run FitFileParser on Linux, keeping the iOS/macOS Swift API, and to ship a static `fitjson` binary for the ConnectStats server.
 
-Status: Phases 1 and 2 done (PR #17, on top of main `27419d0`), released as 2.0.0. No Objective-C is left. The package builds and passes all tests on macOS and Linux (x86_64 and arm64) with identical golden outputs. CI builds a static musl `fitjson` for both architectures and checks it in `php:8-cli`. Not done: the droplet benchmark, and Phase 3 (`fitjson activity`).
+Status: Phases 1 and 2 done (PR #17, on top of main `27419d0`), released as 2.0.0. No Objective-C is left. The package builds and passes all tests on macOS and Linux (x86_64 and arm64) with identical golden outputs. CI builds a static musl `fitjson` for both architectures and checks it in `php:8-cli`. Phase 3 (`fitjson activity`, schema 1) is on branch `fitjson-activity`, see below. Not done: the droplet benchmark.
 
 It is a major version because decoded values change, the `FitFileParserObjc` module is gone and `FitDevDataParser` lost public methods. ConnectStats follows `1.5.0 ..< 2.0.0`, so it only moves when its requirement is changed.
 
@@ -330,14 +330,31 @@ Nothing else in the public Swift API changes.
 - **Speed of `.generic+dump`.** It is 3 to 4 times the parse, because of `interpretedFields()` (dictionary rebuild, `replacingOccurrences` on every `_lat` key) and building the JSON text. This doesn't block the port. For Phase 3, optimise inside `FitJSONCore` without changing what `interpretedFields()` returns.
 - **Repo size.** The goldens are about 1.7 MB compressed per full regeneration. Each deliberate change adds its diff.
 
-## Phase 3 (outline)
+## Phase 3: `fitjson activity` (schema 1)
 
-`fitjson activity <file|->` per the contract in health-mcp.md, decided 2026-11-29:
-- Positions in degrees, as separate columns: `position_lat`/`position_long`, `start_position_lat`/`start_position_long`, and so on.
-- Unknown enums keep today's strings (`garmin_product_5134`).
-- Developer fields keep the `developer_` prefix. Their units and source (developer data id / application) go under `units`.
+`fitjson activity <file|-> [--no-records] [--include-unknown]`, for the ConnectStats server: the import step (`--no-records`) and the MCP server (full). `FitJSONCore/FitActivity.swift`; the format is in its header comment and the README.
 
-Freeze schema 1 against the samples, and list the cases they lack.
+Layout, decided 2026-12-05. It replaces the curated draft in health-mcp.md (`devices`, `splits`, `time_in_zone` with `bounds`/`seconds`):
+- `messages`: every message except `record`, grouped by FIT name, in file order. A curated layout would rename and pick fields, which is the MCP server's job, and would hide new messages until someone adds them. Grouping is also simpler, and `session` and `sport` are arrays because multisport files have several.
+- `records`: `count` and `columns`, one array per field, `null` where a record lacks it, real timestamps.
+- `units`: per message name and field, once. Positions are `degrees`; array fields get the profile unit (`time_in_hr_zone`: `s`).
+- Values: numbers, enum names (unknown values keep today's strings, `garmin_product_5134`), times as UTC epoch seconds, positions in degrees split into `<field>_lat`/`<field>_long`, arrays as JSON arrays with `null` for an invalid element, invalid values left out, `developer_` prefix kept. Developer field sources are not given: join `developer_data_id`/`field_description` from `messages` if needed.
+- `--no-records` also leaves out the per-second messages in `FitActivity.streamMessages` (`hrv`, `beat_intervals`, `respiration_rate`, `gps_metadata`, sensor data).
+- `--include-unknown` keeps `*field_num_N` fields and `mesg_num_N` messages.
+
+Arrays: the C layer sets `string_is_array` to 2 for numeric arrays (1 was enum arrays), and `FitMessage.isArray(key:)` exposes it, so `activity` splits `"a|b|c"` only for real arrays, never for a string from the file. `FitMessage.profileUnit(key:)` gives the unit of array fields. Both are additive; the dump and its goldens are unchanged.
+
+Speed: `activity` on large.fit (12 h, 42.7k records) went from 1.1 s to 425 ms (M5 Max), against 113 ms for the parse. The fixes also speed up `interpretedFields()` for every caller (540 → 230 ms for parse + fields), with identical output:
+- `rzfit_swift_unit_for_field` is a generated `switch` over every field name, run as string compares for every value: cached per message number (`FitUnitCache`, one lock per message);
+- `_lat`/`_long` keys built by suffix instead of `replacingOccurrences` (Foundation, slow); every profile field ending in `_lat` holds it once;
+- dictionary capacity reserved.
+`fitjson bench` reports `.generic+fields` and `.generic+activity`, and `--only` picks one.
+
+Tests: `GoldenTests.testActivityGolden*` pin `activity` and `activity-norecords` for every public and private sample (`<file>.<variant>.json`, or a sha256 summary over 1 MB), and CI compares the static binary's output with them in `php:8-cli`. `ActivityTests` check the shape on any file: aligned columns, split positions, arrays, units, `--no-records`, `--include-unknown`. macOS and Linux arm64 give identical output.
+
+Reviewed on the private ski tour against health-mcp.md: `training_load_peak` 146.73, ascent/transition/descent splits (250 m at 0.057 m/s), smart-recording gaps, wrist HR only.
+
+Still missing from the samples: a chest-strap activity (a 1 Dec ride worn with a strap shows no HR sensor in `device_info`: the strap wasn't connected), and an activity file with `workout_step`.
 
 ## References
 

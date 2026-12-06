@@ -76,7 +76,7 @@ Swift FitFile.init(data:parsingType:)
   - Invalid values follow the FIT spec: z types at 0, and `byte` is unsigned and invalid only if all 0xFF.
   - Empty strings are dropped.
   - Scale and offset are applied once the message is read, so sub-fields whose reference comes later get the right scale.
-  - Arrays: numeric and enum arrays are joined `a|b|c`, with an empty slot for an invalid element. Enums are named in Swift (`string_is_array`).
+  - Arrays: numeric and enum arrays are joined `a|b|c`, with an empty slot for an invalid element. `string_is_array` is 1 for enum arrays (named in Swift) and 2 for numeric arrays; `FitMessage.isArray(key:)` exposes both, so a string from the file is never taken for an array.
   - Masked and offset types also give `<field>_value` / `<field>_unit`, as `.fast` does (`rzfit_swift_value_for_type`).
 
 ## References

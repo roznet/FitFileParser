@@ -24,9 +24,11 @@ public class FitMessage : Codable {
     private let dates : [FitFieldKey:Date]
     private var devfields : [FitFieldKey:Double]?
     private var devunits : [FitFieldKey:String]?
+    /// Keys of the string fields that hold an array (.generic only), nil when there are none
+    private var arrayKeys : Set<FitFieldKey>?
        
     private enum CodingKeys: String, CodingKey {
-            case messageType,values,strings,dates,devfields,devunits
+            case messageType,values,strings,dates,devfields,devunits,arrayKeys
     }
     
     public var messageTypeDescription : String?{
@@ -43,6 +45,7 @@ public class FitMessage : Codable {
         self.dates = try container.decode([String:Date].self, forKey: .dates)
         self.devfields = try container.decodeIfPresent([String:Double].self, forKey: .devfields)
         self.devunits = try container.decodeIfPresent([String:String].self, forKey: .devunits)
+        self.arrayKeys = try container.decodeIfPresent(Set<String>.self, forKey: .arrayKeys)
         
         self.cacheInterpretation = [:]
     }
@@ -80,6 +83,23 @@ public class FitMessage : Codable {
         self.init(mesg_num: mesg_num, mesg_values: ivalues, mesg_enums: ienums, mesg_dates: idates)
     }
     
+    func setArrayKeys(_ keys: Set<FitFieldKey>) {
+        self.arrayKeys = keys
+    }
+
+    /// True if the field held several values in the file (`.generic` only). Its interpreted
+    /// value is then a `.name` with the elements joined by "|", and an empty slot for an
+    /// invalid element: numbers for a numeric array, names for an array of enums.
+    public func isArray(key: FitFieldKey) -> Bool {
+        return arrayKeys?.contains(key) ?? false
+    }
+
+    /// The unit the FIT profile gives a field, whatever its interpreted value: also for arrays,
+    /// which are interpreted as `.name`. Nil for developer fields and fields without a unit.
+    public func profileUnit(key: FitFieldKey) -> String? {
+        return FitUnitCache.shared.unit(mesg_num: self.messageType, field: key)
+    }
+
     func addDevFieldValues(fields:[FitFieldKey:Double],units:[FitFieldKey:String],native:[FitFieldKey:Int]) {
         self.devfields = fields
         self.devunits = units
@@ -122,14 +142,18 @@ public class FitMessage : Codable {
         }
         
         var rv :[String:FitFieldValue] = [:]
+        rv.reserveCapacity(dates.count + values.count + strings.count + (devfields?.count ?? 0))
+        // one lock and lookup per message, not per field
+        var unitTable = FitUnitCache.shared.table(mesg_num: self.messageType)
 
         for (key,val) in dates {
             rv[key] = FitFieldValue(withTime: val)
         }
         for (key,val) in values {
             if( key.hasSuffix("_lat") ) {
-                let lon = key.replacingOccurrences(of: "_lat", with: "_long")
-                let newkey = key.replacingOccurrences(of: "_lat", with:"")
+                // field names hold "_lat" once, at the end (position_lat, start_position_lat...)
+                let newkey = String(key.dropLast(4))
+                let lon = newkey + "_long"
                 let latitude = val * 180.0/2147483648.0 // SEMICIRCLE_TO_DEGREE
                 if var longitude = values[lon] {
                     longitude = longitude * 180.0/2147483648.0 // SEMICIRCLE_TO_DEGREE
@@ -138,7 +162,7 @@ public class FitMessage : Codable {
             }else if( key.hasSuffix( "_long") ){
                 // handled by _lat
                 continue
-            }else if let unit = rzfit_swift_unit_for_field(mesg_num: self.messageType, field: key) {                
+            }else if let unit = unitTable.unit(field: key) {
                 rv[key] =  FitFieldValue(withValue: val, andUnit: unit)
             }else if( self.messageType == FitMessageType.field_description && key == "native_field_num" ){
                 if let mesgnumstr = strings["native_mesg_num"], let fieldnum = FIT_UINT16(exactly: val) {
@@ -171,6 +195,7 @@ public class FitMessage : Codable {
                 }
             }
         }
+        FitUnitCache.shared.merge(unitTable)
         self.cacheInterpretation = rv
         return self.cacheInterpretation
     }
@@ -179,7 +204,7 @@ public class FitMessage : Codable {
         var rv : [String:String] = [:]
         
         for field in values.keys {
-            if let unit = rzfit_swift_unit_for_field(mesg_num: self.messageType, field: field) {
+            if let unit = FitUnitCache.shared.unit(mesg_num: self.messageType, field: field) {
                 rv[field] = unit
             }
         }
