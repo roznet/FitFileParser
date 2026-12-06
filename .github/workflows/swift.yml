@@ -83,7 +83,7 @@ jobs:
     - uses: actions/download-artifact@v4
       with:
         name: fitjson-linux-${{ matrix.arch }}
-    - name: Compare dumps with the golden references
+    - name: Compare dump and activity outputs with the golden references
       run: |
         chmod +x fitjson-linux-${{ matrix.arch }}
         samples=Tests/FitFileParserSwiftTests/samples
@@ -98,6 +98,18 @@ jobs:
             else
               sha=$(sha256sum out.jsonl | cut -c1-64)
               grep -q "\"$sha\"" "$golden/$name.$mode.summary.json" && echo "same    $name $mode (sha256)" || { echo "DIFFERS $name $mode"; status=1; }
+            fi
+          done
+          # fitjson activity, with and without records
+          for variant in activity activity-norecords; do
+            flags=""
+            [ "$variant" = activity-norecords ] && flags="--no-records"
+            ./fitjson-linux-${{ matrix.arch }} activity "$f" $flags > out.json
+            if [ -f "$golden/$name.$variant.json" ]; then
+              cmp -s out.json "$golden/$name.$variant.json" && echo "same    $name $variant" || { echo "DIFFERS $name $variant"; status=1; }
+            else
+              sha=$(sha256sum out.json | cut -c1-64)
+              grep -q "\"$sha\"" "$golden/$name.$variant.summary.json" && echo "same    $name $variant (sha256)" || { echo "DIFFERS $name $variant"; status=1; }
             fi
           done
         done

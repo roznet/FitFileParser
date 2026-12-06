@@ -3,6 +3,7 @@
 //  fitjson
 //
 //  Command-line access to FitFileParser.
+//    fitjson activity <file|-> [--no-records] [--include-unknown]   the file as one JSON document
 //    fitjson dump  <file|-> [--mode generic|fast]   every message and field, one JSON line each
 //    fitjson bench <file> [-n N]                    parse timings for .fast and .generic
 //
@@ -16,8 +17,9 @@ import FitFileParser
 import FitJSONCore
 
 let usage = """
-    usage: fitjson dump  <file|-> [--mode generic|fast]
-           fitjson bench <file> [-n iterations]
+    usage: fitjson activity <file|-> [--no-records] [--include-unknown]
+           fitjson dump  <file|-> [--mode generic|fast]
+           fitjson bench <file> [-n iterations] [--only generic+activity]
     """
 
 struct CommandError: Error {
@@ -55,13 +57,15 @@ func parsingType(_ name: String) throws -> FitFile.ParsingType {
     }
 }
 
-/// Split arguments into positional ones and `--option value` pairs.
-func parseOptions(_ args: ArraySlice<String>, known: Set<String>) throws -> (positional: [String], options: [String: String]) {
+/// Split arguments into positional ones, `--option value` pairs and `--flag`s (value "").
+func parseOptions(_ args: ArraySlice<String>, known: Set<String>, flags: Set<String> = []) throws -> (positional: [String], options: [String: String]) {
     var positional: [String] = []
     var options: [String: String] = [:]
     var iterator = args.makeIterator()
     while let arg = iterator.next() {
-        if arg.hasPrefix("-") && arg != "-" {
+        if flags.contains(arg) {
+            options[arg] = ""
+        } else if arg.hasPrefix("-") && arg != "-" {
             guard known.contains(arg) else {
                 throw CommandError(message: "unknown option \(arg)")
             }
@@ -88,8 +92,24 @@ func runDump(_ args: ArraySlice<String>) throws {
     FitDump.write(fit, to: &sink)
 }
 
+func runActivity(_ args: ArraySlice<String>) throws {
+    let (positional, options) = try parseOptions(args, known: [], flags: ["--no-records", "--include-unknown"])
+    guard positional.count == 1 else {
+        throw CommandError(message: "activity takes one file\n" + usage)
+    }
+    let data = try readInput(positional[0])
+    let fit = FitFile(data: data, parsingType: .generic)
+    guard !fit.messages.isEmpty else {
+        throw CommandError(message: "\(positional[0]): no messages decoded")
+    }
+    let activityOptions = FitActivity.Options(records: options["--no-records"] == nil,
+                                              includeUnknown: options["--include-unknown"] != nil)
+    var sink = StandardOutputSink()
+    FitActivity.write(fit, options: activityOptions, to: &sink)
+}
+
 func runBench(_ args: ArraySlice<String>) throws {
-    let (positional, options) = try parseOptions(args, known: ["-n"])
+    let (positional, options) = try parseOptions(args, known: ["-n", "--only"])
     guard positional.count == 1 else {
         throw CommandError(message: "bench takes one file\n" + usage)
     }
@@ -105,11 +125,14 @@ func runBench(_ args: ArraySlice<String>) throws {
     let cases: [(tag: String, run: () -> Int)] = [
         (".fast", { FitFile(data: data, parsingType: .fast).messages.count }),
         (".generic", { FitFile(data: data, parsingType: .generic).messages.count }),
+        (".generic+fields", { FitFile(data: data, parsingType: .generic).messages.reduce(0) { $0 + $1.interpretedFields().count } }),
         (".generic+dump", { FitDump.string(FitFile(data: data, parsingType: .generic)).utf8.count }),
+        (".generic+activity", { FitActivity.string(FitFile(data: data, parsingType: .generic)).utf8.count }),
     ]
     print("| file | mode | iterations | min | median | max |")
     print("|------|------|-----------:|----:|-------:|----:|")
-    for (tag, run) in cases {
+    let only = options["--only"]
+    for (tag, run) in cases where only == nil || tag == only || tag == "." + only! {
         _ = run() // warm up
         var times: [Double] = []
         for _ in 0..<iterations {
@@ -133,6 +156,7 @@ guard arguments.count >= 2 else {
 }
 do {
     switch arguments[1] {
+    case "activity": try runActivity(arguments.dropFirst(2))
     case "dump": try runDump(arguments.dropFirst(2))
     case "bench": try runBench(arguments.dropFirst(2))
     case "-h", "--help", "help": print(usage)

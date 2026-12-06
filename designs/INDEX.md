@@ -27,6 +27,6 @@ Key exports: `fitsdkparser.py`, `fitsdkupdate.py`
 → Full doc: code-generation.md
 
 ### Linux Port & fitjson
-Plan and safety net for building on Linux and shipping a static `fitjson` CLI: golden tests (`fitjson dump` of every sample in both modes), benchmark baseline, generator/C/Swift split, SPM layout, Linux CI, static musl build, public API impact.
-Key exports: `fitjson` (`dump`, `bench`), `FitJSONCore.FitDump`, `GoldenTests`, `scripts/golden-full.sh`
+Building on Linux and shipping a static `fitjson` CLI: golden tests (`fitjson dump` of every sample in both modes, `fitjson activity` with and without records), benchmark baseline, generator/C/Swift split, SPM layout, Linux CI, static musl build, public API impact, the `activity` schema 1 document.
+Key exports: `fitjson` (`activity`, `dump`, `bench`), `FitJSONCore.FitActivity`, `FitJSONCore.FitDump`, `FitMessage.isArray(key:)`, `GoldenTests`, `ActivityTests`, `scripts/golden-full.sh`
 → Full doc: linux-port.md
