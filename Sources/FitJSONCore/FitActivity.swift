@@ -33,7 +33,8 @@
 //
 //  Options:
 //  - records: false leaves out `records` and the other high-volume messages (`streamMessages`),
-//    leaving only summaries (the import step).
+//    leaving only summaries (the import step). `device_info` then has one entry per
+//    `device_index`, with the latest value of each field (`lastPerDevice`).
 //  - includeUnknown: true keeps fields the profile doesn't name (`*field_num_N`) and
 //    messages it doesn't name (`mesg_num_N`).
 //
@@ -90,8 +91,11 @@ public enum FitActivity {
             sink.write(JSONFormat.string(name))
             sink.write(":[")
             var groupUnits = units[name] ?? [:]
-            for (i, message) in messages.enumerated() {
-                let fields = jsonFields(message, includeUnknown: options.includeUnknown, units: &groupUnits)
+            var objects = messages.map { jsonFields($0, includeUnknown: options.includeUnknown, units: &groupUnits) }
+            if name == "device_info" && !options.records {
+                objects = lastPerDevice(objects)
+            }
+            for (i, fields) in objects.enumerated() {
                 var object = i == 0 ? "{" : ",{"
                 for (j, field) in fields.enumerated() {
                     if j > 0 {
@@ -187,6 +191,34 @@ public enum FitActivity {
             sink.write(column)
         }
         sink.write("}}")
+    }
+
+    // MARK: - Devices
+
+    /// One `device_info` per `device_index`, in order of first appearance: the fields of all its
+    /// messages, each with its latest value. Some devices (Edge 840/1040/1050, fenix 8, FR570)
+    /// repeat every sensor's status every few seconds, thousands of times per activity.
+    /// Messages without `device_index` are kept as they are.
+    static func lastPerDevice(_ objects: [[(key: String, json: String)]]) -> [[(key: String, json: String)]] {
+        var merged: [[String: String]] = []
+        var indexOf: [String: Int] = [:]
+        for fields in objects {
+            guard let device = fields.first(where: { $0.key == "device_index" })?.json else {
+                merged.append(Dictionary(fields.map { ($0.key, $0.json) }, uniquingKeysWith: { _, last in last }))
+                continue
+            }
+            if let i = indexOf[device] {
+                for field in fields {
+                    merged[i][field.key] = field.json
+                }
+            } else {
+                indexOf[device] = merged.count
+                merged.append(Dictionary(fields.map { ($0.key, $0.json) }, uniquingKeysWith: { _, last in last }))
+            }
+        }
+        return merged.map { object in
+            JSONFormat.sortedKeys(object.keys).map { (key: $0, json: object[$0] ?? "null") }
+        }
     }
 
     // MARK: - Fields

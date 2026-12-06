@@ -87,7 +87,7 @@ fitjson bench    <file> [-n iterations] [--only generic+activity]
  "units":{"record":{"heart_rate":"bpm","position_lat":"degrees",...},...}}
 ```
 
-Values keep FIT's names, with scale and offset applied: times are UTC epoch seconds, positions are degrees split into `_lat`/`_long`, arrays are JSON arrays and developer fields keep the `developer_` prefix. `--no-records` leaves out the records and other per-second messages (`hrv`, sensor data), for a summary of a few KB. `--include-unknown` adds the fields and messages the profile doesn't name.
+Values keep FIT's names, with scale and offset applied: times are UTC epoch seconds, positions are degrees split into `_lat`/`_long`, arrays are JSON arrays and developer fields keep the `developer_` prefix. `--no-records` leaves out the records and other per-second messages (`hrv`, sensor data), and keeps one `device_info` per device with the latest value of each field, for a summary of a few KB. `--include-unknown` adds the fields and messages the profile doesn't name.
 
 ## Approach
 
