@@ -98,6 +98,37 @@ final class ActivityTests: XCTestCase {
         XCTAssertEqual(Set(fullMessages.keys).subtracting(FitActivity.streamMessages), Set(messages.keys))
     }
 
+    func testLastPerDevice() {
+        let objects: [[(key: String, json: String)]] = [
+            [("device_index", "\"creator\""), ("manufacturer", "\"garmin\""), ("timestamp", "1")],
+            [("battery_level", "90"), ("device_index", "\"device_index_7\""), ("manufacturer", "\"wahoo\""), ("timestamp", "2")],
+            [("battery_level", "80"), ("device_index", "\"device_index_7\""), ("timestamp", "3")],
+            [("source_type", "\"local\"")],
+            [("battery_level", "70"), ("device_index", "\"device_index_7\""), ("timestamp", "4")],
+        ]
+        let merged = FitActivity.lastPerDevice(objects)
+        XCTAssertEqual(merged.count, 3)
+        XCTAssertEqual(merged[0].map { $0.key }, ["device_index", "manufacturer", "timestamp"])
+        // identity from the first message, latest status from the last
+        let sensor = Dictionary(uniqueKeysWithValues: merged[1].map { ($0.key, $0.json) })
+        XCTAssertEqual(sensor["manufacturer"], "\"wahoo\"")
+        XCTAssertEqual(sensor["battery_level"], "70")
+        XCTAssertEqual(sensor["timestamp"], "4")
+        XCTAssertEqual(merged[1].map { $0.key }, ["battery_level", "device_index", "manufacturer", "timestamp"])
+        // without device_index: kept as is
+        XCTAssertEqual(merged[2].map { $0.key }, ["source_type"])
+    }
+
+    func testNoRecordsHasOneDeviceInfoPerDevice() throws {
+        let files = try FileManager.default.contentsOfDirectory(atPath: samples.path).filter { $0.hasSuffix(".fit") }
+        for name in files {
+            let doc = try document(name, FitActivity.Options(records: false))
+            let devices = ((doc["messages"] as? [String: Any])?["device_info"] as? [[String: Any]]) ?? []
+            let indexes = devices.compactMap { $0["device_index"] as? String }
+            XCTAssertEqual(indexes.count, Set(indexes).count, name)
+        }
+    }
+
     func testUnknownFieldsOnlyOnRequest() throws {
         func unknownKeys(_ doc: [String: Any]) -> Set<String> {
             var rv: Set<String> = []
