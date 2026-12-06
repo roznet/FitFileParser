@@ -58,6 +58,7 @@ final class FitInterpretMesg {
         var doubles : [String:Double] = [:]
         var strings : [String:String] = [:]
         var dates   : [String:Date]   = [:]
+        var arrays  : Set<String>     = []
         
         // Read the fields in place: copying FIT_INTERP_FIELD (several KB) per message is slow
         let fields_ptr = self.fieldsPointer()
@@ -111,7 +112,11 @@ final class FitInterpretMesg {
             let val : FIT_UINT32 = string_values_lookup[i]
             if fit_type == FIT_TYPE_DYNAMIC_STRING {
                 strings[field] = self.dynamicString(Int(val))
+                if string_is_array_lookup[i] == 2 {
+                    arrays.insert(field)
+                }
             } else if string_is_array_lookup[i] == 1 {
+                arrays.insert(field)
                 strings[field] = self.dynamicString(Int(val))
                     .split(separator: "|", omittingEmptySubsequences: false)
                     .map { raw -> String in
@@ -163,6 +168,9 @@ final class FitInterpretMesg {
 
 
         let fmesg = FitMessage(mesg_num: global_mesg_num, mesg_values: doubles, mesg_enums: strings, mesg_dates: dates)
+        if !arrays.isEmpty {
+            fmesg.setArrayKeys(arrays)
+        }
         return fmesg
     }
 }
