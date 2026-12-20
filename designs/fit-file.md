@@ -61,6 +61,7 @@ fitFile.purgeCache()
 
 - Fast mode silently skips unknown/new message types not yet in the generated code. Use `.generic` mode to see everything.
 - `purgeCache()` only clears FitMessage interpretation caches, not the messages themselves.
+- The whole file is passed to `fit_convert` once. `FIT_CONVERT_CONTINUE` then means the file is truncated, and parsing stops with the messages read so far. Calling again with the same data would decode it a second time from its first byte (it did up to 2.1.1, and never ended on empty data).
 - The C `fit_convert` state machine is single-use per parse -- it maintains internal state and cannot be reused.
 - Parsing must never trap on file content: a structurally valid file can carry out-of-range values (see [Code Generation](./code-generation.md)). Out-of-range enums surface as `"fit_type_<type>_<val>"` strings instead of crashing.
 - Developer fields require both a `developer_data_id` message and `field_description` messages in the FIT file to be interpreted correctly.
