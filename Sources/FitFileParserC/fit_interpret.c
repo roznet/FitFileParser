@@ -105,7 +105,6 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
     interp->dynamic_count = 0;
     interp->dynamic_used = 0;
 
-    const FIT_UINT8 *mesg_buf = state->u.mesg;
     FIT_UINT8 field;
     const FIT_MESG_CONVERT * convert = &state->convert_table[state->mesg_index];
     FIT_UINT16 global_mesg_num = convert->global_mesg_num;
@@ -115,14 +114,17 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
     for (field = 0; field < num_fields; field++)
     {
         FIT_UINT8 base_type_num = convert->fields[field].base_type & FIT_BASE_TYPE_NUM_MASK;
-        FIT_UINT8 base_type_size;
-        FIT_UINT8 field_size;
         FIT_UINT8 field_num = convert->fields[field].num;
 
         if (base_type_num >= FIT_BASE_TYPES)
             continue;
 
-        base_type_size = fit_base_type_sizes[base_type_num];
+        // The size comes from the file and may not be a multiple of the element size: read whole
+        // elements only, and start each field at its declared offset, so that an odd size can't
+        // read past its field or shift the next ones.
+        FIT_UINT8 base_type_size = fit_base_type_sizes[base_type_num];
+        FIT_UINT8 element_count = convert->fields[field].size / base_type_size;
+        const FIT_UINT8 * mesg_buf = &state->u.mesg[convert->fields[field].offset_local];
         FIT_FIELD_INFO field_info = rzfit_c_field_info( global_mesg_num, field_num, fields );
         bool added_double = false;
         bool added_string = false;
@@ -133,15 +135,8 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         if( base_type_num==7){ // String
             const char * start = (const char*)mesg_buf;
             size_t use_size = 0;
-            bool no_zero = true;
-            for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size){
-                if( *mesg_buf == 0 ){
-                    no_zero = false;
-                }
-                if( no_zero ){
-                    use_size += base_type_size;
-                }
-                mesg_buf += base_type_size;
+            while( use_size < element_count && mesg_buf[use_size] != 0 ){
+                use_size++;
             }
 
             // an empty string is the FIT invalid string: no field
@@ -155,7 +150,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
         }else{
             // More than one element: numeric values are joined as "a|b|c" in a dynamic string,
             // each with scale and offset applied. Invalid elements are skipped.
-            bool is_array = convert->fields[field].size > base_type_size;
+            bool is_array = element_count > 1;
             bool in_array_string = false;
             // arrays of typed values (enums): the raw values are joined "a|b|c" and named in
             // swift (string_is_array); before, only the last valid element was kept
@@ -165,7 +160,7 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
             // a byte array is one value (an id): invalid only if every byte is 0xFF
             bool all_bytes_invalid = true;
 
-            for (field_size = 0; field_size < convert->fields[field].size; field_size += base_type_size)
+            for (FIT_UINT8 element_index = 0; element_index < element_count; element_index++)
             {
                 bool element_typed = false;
                 if( is_array ){
@@ -344,7 +339,6 @@ FIT_BOOL fit_interp_message( FIT_INTERP_STATE * interp, const FIT_CONVERT_STATE 
                         }
                         fit_interp_format_double(formatted, sizeof(formatted), element);
                     }
-                    int element_index = field_size / base_type_size;
                     if( !in_array_string ){
                         in_array_string = true;
                         typed_array = element_typed;

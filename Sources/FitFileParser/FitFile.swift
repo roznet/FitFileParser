@@ -93,59 +93,60 @@ public class FitFile {
         var devnative : [FitFieldKey:Int] = [:]
         var devunits : [FitFieldKey:String] = [:]
         let interp = FitInterpretMesg()
-        while convert_return == FIT_CONVERT_CONTINUE {
-            data.withUnsafeBytes({ (ptrBuffer: UnsafeRawBufferPointer) in
-                if let ptr = ptrBuffer.baseAddress {
-                    repeat {
-                        convert_return = FitConvert_Read(state, ptr, FIT_UINT32(data.count))
-                        
-                        switch convert_return {
-                        case FIT_CONVERT_MESSAGE_AVAILABLE:
-                            let mesg = FitConvert_GetMessageNumber(state)
-                            if !bldmsgnum.contains(mesg){
-                                bldmsgnum.insert(mesg)
-                                bldmsgnumorder.append(mesg)
-                            }
-                            if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(state) {
-                                if( mesg == FitMessageType.field_description){
-                                    if state.pointee.raw_mesg == 1 {
-                                        // raw mode keeps the fields in file order: rebuild the struct
-                                        var desc = FIT_FIELD_DESCRIPTION_MESG()
-                                        if fit_interp_to_reference(state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
-                                            dev_parser.recordDeveloperField(desc)
-                                        }
-                                    } else {
-                                        dev_parser.recordDeveloperField(UnsafeRawPointer(uptr).loadUnaligned(as: FIT_FIELD_DESCRIPTION_MESG.self))
+        // The whole file is passed at once: FIT_CONVERT_CONTINUE means the data ended before the
+        // file did (truncated). Don't call again with the same data, it would be decoded a second
+        // time from its first byte.
+        data.withUnsafeBytes({ (ptrBuffer: UnsafeRawBufferPointer) in
+            if let ptr = ptrBuffer.baseAddress {
+                repeat {
+                    convert_return = FitConvert_Read(state, ptr, FIT_UINT32(data.count))
+                    
+                    switch convert_return {
+                    case FIT_CONVERT_MESSAGE_AVAILABLE:
+                        let mesg = FitConvert_GetMessageNumber(state)
+                        if !bldmsgnum.contains(mesg){
+                            bldmsgnum.insert(mesg)
+                            bldmsgnumorder.append(mesg)
+                        }
+                        if let uptr : UnsafePointer<UInt8> = FitConvert_GetMessageData(state) {
+                            if( mesg == FitMessageType.field_description){
+                                if state.pointee.raw_mesg == 1 {
+                                    // raw mode keeps the fields in file order: rebuild the struct
+                                    var desc = FIT_FIELD_DESCRIPTION_MESG()
+                                    if fit_interp_to_reference(state, &desc, FIT_UINT16(MemoryLayout<FIT_FIELD_DESCRIPTION_MESG>.size)) == FIT_TRUE {
+                                        dev_parser.recordDeveloperField(desc)
                                     }
-                                    if let _devunits = dev_parser.units(),
-                                       let _devnative = dev_parser.nativeFields() {
-                                        devunits = _devunits
-                                        devnative = _devnative
-                                    }
+                                } else {
+                                    dev_parser.recordDeveloperField(UnsafeRawPointer(uptr).loadUnaligned(as: FIT_FIELD_DESCRIPTION_MESG.self))
                                 }
-                                if( state.pointee.raw_mesg == 1){
-                                    if interp.interpret(state){
-                                        let fmesg = interp.build_fit_message()
-                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
-                                        
-                                        bldmsg.append(fmesg)
-                                    }
-                                }else{
-                                    if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
-                                    {
-                                        fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
-                                        
-                                        bldmsg.append(fmesg)
-                                    }
+                                if let _devunits = dev_parser.units(),
+                                   let _devnative = dev_parser.nativeFields() {
+                                    devunits = _devunits
+                                    devnative = _devnative
                                 }
                             }
-                        default:
-                        break
-                    }
-                } while convert_return == FIT_CONVERT_MESSAGE_AVAILABLE
+                            if( state.pointee.raw_mesg == 1){
+                                if interp.interpret(state){
+                                    let fmesg = interp.build_fit_message()
+                                    fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
+                                    
+                                    bldmsg.append(fmesg)
+                                }
+                            }else{
+                                if let fmesg = rzfit_swift_build_mesg(mesg_num: mesg, uptr: uptr)
+                                {
+                                    fmesg.addDevFieldValues(fields: dev_parser.parseData(state: state), units: devunits, native: devnative)
+                                    
+                                    bldmsg.append(fmesg)
+                                }
+                            }
+                        }
+                    default:
+                    break
                 }
-            } )
-        }
+            } while convert_return == FIT_CONVERT_MESSAGE_AVAILABLE
+            }
+        } )
         messages = bldmsg
         messageTypes = bldmsgnumorder
         messagesByType = [:]

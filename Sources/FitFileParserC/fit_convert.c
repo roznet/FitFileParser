@@ -33,38 +33,34 @@
 
 
 
+// local patch: fill the fields of a raw (.generic) message with their invalid values.
+// Sizes come from the file and may not be a multiple of the base type size: only whole
+// elements are filled, each field from its own offset, so nothing is written outside it
+// (FIT_CONVERT_DECODE_FIELD_DEF_SIZE skips fields that don't fit in the buffer).
 void Fit_InitRawMesg(FIT_CONVERT_STATE *state){
-    FIT_UINT8 *mesg_buf = state->u.mesg;
-    FIT_UINT8 *mesg_buf_end = state->u.mesg + FIT_MESG_SIZE;
-    FIT_UINT8 field;
+   const FIT_MESG_CONVERT *convert = &state->convert_table[state->mesg_index];
+   FIT_UINT8 field;
 
-    FIT_UINT8 num_fields = state->convert_table[state->mesg_index].num_fields;
-    for (field = 0; field < num_fields; field++)
-    {
-        // FIT_MESG_CONVERT
-        //state->convert_table[state->mesg_index].fields[field];
-        
-        FIT_UINT8 base_type_num = state->convert_table[state->mesg_index].fields[field].base_type & FIT_BASE_TYPE_NUM_MASK;
-       FIT_UINT8 base_type_size;
-       FIT_UINT8 field_size;
+   for (field = 0; field < convert->num_fields; field++)
+   {
+      FIT_UINT8 base_type_num = convert->fields[field].base_type & FIT_BASE_TYPE_NUM_MASK;
+      FIT_UINT8 *mesg_buf = &state->u.mesg[convert->fields[field].offset_local];
+      FIT_UINT8 base_type_size;
+      FIT_UINT8 element_count;
+      FIT_UINT8 element;
 
-       if (base_type_num >= FIT_BASE_TYPES)
-          return ;
+      if (base_type_num >= FIT_BASE_TYPES)
+         continue;
 
-       base_type_size = fit_base_type_sizes[base_type_num];
+      base_type_size = fit_base_type_sizes[base_type_num];
+      element_count = convert->fields[field].size / base_type_size;
 
-       for (field_size = 0; field_size < state->convert_table[state->mesg_index].fields[field].size; field_size += base_type_size)
-       {
-          // size from the file may not be a multiple of the base type size, never write past the buffer
-          if (mesg_buf + base_type_size > mesg_buf_end)
-             return ;
-          memcpy(mesg_buf, fit_base_type_invalids[base_type_num], base_type_size);
-          mesg_buf += base_type_size;
-       }
-    }
-
-    return ;
-
+      for (element = 0; element < element_count; element++)
+      {
+         memcpy(mesg_buf, fit_base_type_invalids[base_type_num], base_type_size);
+         mesg_buf += base_type_size;
+      }
+   }
 }
 
 //////////////////////////////////////////////////////////////////////////////////
