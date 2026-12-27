@@ -56,7 +56,7 @@ Swift FitFile.init(data:parsingType:)
 - The `fit_convert` state machine is **stateful and single-use**. The `FIT_CONVERT_STATE` struct accumulates definitions as the file is parsed. It cannot seek or restart.
 - Developer field units come from the FIT file itself (in `field_description` messages), not from Profile.xlsx.
 - `FIT_MESG_NUM` and other C types and macros are imported into Swift, but they originate in `fit.h` and `rzfit_c_reference_mesg.h`. `FitMessageType` is a typealias of `FIT_MESG_NUM`.
-- CRC validation happens during parsing. Invalid CRC causes parsing to fail silently (no error thrown, just incomplete data).
+- CRC validation happens during parsing. An invalid CRC throws nothing: the messages are kept and `FitFile.decodeStatus` is `.error`.
 - **Bounds come from the file, not the profile.**
   - A definition can declare up to 255 fields of up to 255 bytes.
   - `fit_convert` keeps a `FIT_MAX_FIELD_COUNT` (255) field table per local message and skips fields once it is full.
