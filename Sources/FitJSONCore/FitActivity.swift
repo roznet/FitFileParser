@@ -9,6 +9,7 @@
 //
 //    {
 //      "schema": 1,
+//      "incomplete": "truncated",          only if the file was not fully decoded (`incomplete`)
 //      "messages": {                       every message except record, grouped by name
 //        "session": [{"total_ascent": 258, "sport": "alpine_skiing", ...}],
 //        "lap": [...], "device_info": [...], "time_in_zone": [...], ...
@@ -46,6 +47,17 @@ public enum FitActivity {
 
     public static let schema = 1
 
+    /// The `incomplete` value of a file that was not fully decoded, nil for a complete one:
+    /// `truncated` (the data ends early) or `decode_error` (wrong CRC, or unreadable data).
+    /// The document then has the messages read before the problem.
+    public static func incomplete(_ fitFile: FitFile) -> String? {
+        switch fitFile.decodeStatus {
+        case .complete: return nil
+        case .truncated: return "truncated"
+        case .error: return "decode_error"
+        }
+    }
+
     public struct Options {
         public var records: Bool
         public var includeUnknown: Bool
@@ -82,7 +94,11 @@ public enum FitActivity {
             }
         }
 
-        sink.write("{\"schema\":\(schema),\"messages\":{")
+        sink.write("{\"schema\":\(schema),")
+        if let incomplete = incomplete(fitFile) {
+            sink.write("\"incomplete\":\(JSONFormat.string(incomplete)),")
+        }
+        sink.write("\"messages\":{")
         var firstGroup = true
         for name in JSONFormat.sortedKeys(groups.keys) {
             guard let messages = groups[name] else { continue }

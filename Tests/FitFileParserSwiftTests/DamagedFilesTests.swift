@@ -136,5 +136,35 @@ final class DamagedFilesTests: XCTestCase {
     /// No data at all used to loop forever.
     func testEmptyData() {
         XCTAssertTrue(FitFile(data: Data()).messages.isEmpty)
+        XCTAssertEqual(FitFile(data: Data()).decodeStatus, .truncated)
+    }
+
+    /// Whole files are complete, a file cut anywhere is truncated, a wrong CRC is an error, and
+    /// `activity` says so only for the last two.
+    func testDecodeStatus() throws {
+        let samples = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("samples")
+        let data = try Data(contentsOf: samples.appendingPathComponent("devfields_synthetic.fit"))
+        for mode in [FitFile.ParsingType.generic, .fast] {
+            XCTAssertEqual(FitFile(data: data, parsingType: mode).decodeStatus, .complete)
+            for length in 0..<data.count {
+                XCTAssertEqual(FitFile(data: data.prefix(length), parsingType: mode).decodeStatus, .truncated, "\(mode) cut at \(length)")
+            }
+            var wrongCRC = data
+            wrongCRC[data.count - 1] ^= 0xFF
+            let fit = FitFile(data: wrongCRC, parsingType: mode)
+            XCTAssertEqual(fit.decodeStatus, .error, "\(mode)")
+            XCTAssertEqual(fit.messages.count, FitFile(data: data, parsingType: mode).messages.count, "\(mode)")
+        }
+        XCTAssertEqual(FitFile(messages: []).decodeStatus, .complete)
+
+        func incomplete(_ data: Data) throws -> String? {
+            let text = FitActivity.string(FitFile(data: data, parsingType: .generic))
+            let document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            XCTAssertEqual(document["schema"] as? Int, 1)
+            return document["incomplete"] as? String
+        }
+        XCTAssertNil(try incomplete(data))
+        XCTAssertEqual(try incomplete(data.dropLast(1)), "truncated")
+        XCTAssertEqual(try incomplete(file(fields: [(3, 0x02, [150])])), "decode_error")
     }
 }

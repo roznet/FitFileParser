@@ -31,6 +31,14 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// The output has what could be decoded, and the exit code stays 0: say on stderr that it is
+/// partial (`activity` also has it in the document).
+func warnIfIncomplete(_ fit: FitFile, _ path: String) {
+    if let incomplete = FitActivity.incomplete(fit) {
+        FileHandle.standardError.write("fitjson: warning: \(path): incomplete file (\(incomplete)), output is partial\n".data(using: .utf8)!)
+    }
+}
+
 func readInput(_ path: String) throws -> Data {
     let data: Data
     if path == "-" {
@@ -88,6 +96,7 @@ func runDump(_ args: ArraySlice<String>) throws {
     let mode = try parsingType(options["--mode"] ?? "generic")
     let data = try readInput(positional[0])
     let fit = FitFile(data: data, parsingType: mode)
+    warnIfIncomplete(fit, positional[0])
     var sink = StandardOutputSink()
     FitDump.write(fit, to: &sink)
 }
@@ -102,6 +111,7 @@ func runActivity(_ args: ArraySlice<String>) throws {
     guard !fit.messages.isEmpty else {
         throw CommandError(message: "\(positional[0]): no messages decoded")
     }
+    warnIfIncomplete(fit, positional[0])
     let activityOptions = FitActivity.Options(records: options["--no-records"] == nil,
                                               includeUnknown: options["--include-unknown"] != nil)
     var sink = StandardOutputSink()

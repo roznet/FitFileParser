@@ -29,10 +29,24 @@ public class FitFile {
     
     public enum ParsingType { case generic, fast }
     
+    /// How far decoding went. Messages read before a problem are kept in every case.
+    public enum DecodeStatus {
+        /// The end of the file was reached, and its CRC matches
+        case complete
+        /// The data ends before the length given in the file header
+        case truncated
+        /// Wrong CRC, or something the decoder can't read
+        case error
+    }
+    
     /// The list of messages in the order they appeared in the original file
     public private(set) var messages : [FitMessage]
     /// The message Type contained in the file, in the order in which they appeared
     public private(set) var messageTypes : [FitMessageType]
+    /// Whether the whole file was decoded. `.complete` when built from messages.
+    /// Not a proof that the content is right: a file damaged before its CRC was computed is
+    /// `.complete`, and some tools write a wrong CRC after good data.
+    public private(set) var decodeStatus : DecodeStatus = .complete
     /// The messages in the order they appeared grouped by message type
     public private(set) var messagesByType : [FitMessageType:[FitMessage]]
     /// Information about the developer fields found in the files, like units and names
@@ -147,6 +161,14 @@ public class FitFile {
             } while convert_return == FIT_CONVERT_MESSAGE_AVAILABLE
             }
         } )
+        switch convert_return {
+        case FIT_CONVERT_END_OF_FILE:
+            decodeStatus = .complete
+        case FIT_CONVERT_CONTINUE:
+            decodeStatus = .truncated
+        default:
+            decodeStatus = .error
+        }
         messages = bldmsg
         messageTypes = bldmsgnumorder
         messagesByType = [:]

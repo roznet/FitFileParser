@@ -89,6 +89,8 @@ fitjson bench    <file> [-n iterations] [--only generic+activity]
 
 Values keep FIT's names, with scale and offset applied: times are UTC epoch seconds, positions are degrees split into `_lat`/`_long`, arrays are JSON arrays and developer fields keep the `developer_` prefix. `--no-records` leaves out the records and other per-second messages (`hrv`, sensor data), and keeps one `device_info` per device with the latest value of each field, for a summary of a few KB. `--include-unknown` adds the fields and messages the profile doesn't name.
 
+For a truncated or damaged file the output has the messages that could be read. `activity` then adds `"incomplete":"truncated"` or `"incomplete":"decode_error"` after `schema`, and `fitjson` prints a warning on stderr; the exit code stays 0. In the library, see `FitFile.decodeStatus`.
+
 ## Approach
 
 This code builds upon the example c code from the official SDK and integrate it into swift to generate a native object with an array of messages made of native swift dictionaries. It adds support for developer fields and a  `.generic` parsing mode to process any message and field not predefined in the profile.
