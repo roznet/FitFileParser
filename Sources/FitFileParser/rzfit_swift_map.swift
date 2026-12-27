@@ -3232,6 +3232,8 @@ fileprivate func rzfit_swift_string_from_manufacturer(_ input : FIT_UINT16) -> S
     case 359: return "rockbros"
     case 361: return "purple_dog_custom"
     case 362: return "nua"
+    case 363: return "trainer_kit"
+    case 364: return "yakuru"
     case 5759: return "actigraphcorp"
     default: return "manufacturer_\(input)"
   }
