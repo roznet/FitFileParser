@@ -23,20 +23,19 @@ fitsdkparser.py -- reads Excel, generates 4 output files:
 **Key files:**
 - `python/fitsdkparser.py` (~81KB) -- main generation script
 - `python/Profile.xlsx` -- Garmin SDK input
-- `python/fitsdkversion.txt` -- tracks current SDK version (21.222.0)
-- `python/fitsdkupdate.py` -- copies Profile.xlsx and records the version, from a `garmin/fit-sdk-tools` clone or a full SDK zip
+- `python/fitsdkversion.txt` -- tracks current SDK version
+- `python/fitsdkupdate.py` -- updates Profile.xlsx and the version, from the latest `garmin/fit-sdk-tools` release (`--github`, which also regenerates and lists the changes), a clone of it, or a full SDK zip
+- `scripts/update-profile.sh` -- the usual way to run it; `.claude/skills/update-fit-profile` wraps it
 
 ## Usage Examples
 
 ```bash
-# Update to a new SDK version: Garmin publishes Profile.xlsx on github
-git -C ~/Developer/external/fit-sdk-tools pull   # clone of https://github.com/garmin/fit-sdk-tools
-cd python
-python fitsdkupdate.py ~/Developer/external/fit-sdk-tools   # copies Profile.xlsx, version from git tag
+# Update to the latest SDK version: Garmin publishes Profile.xlsx on github
+scripts/update-profile.sh --check   # only show what would change
+scripts/update-profile.sh           # update, regenerate, run the tests
 
-# Generate all mapping code from Profile.xlsx (needs openpyxl)
-python fitsdkparser.py generate Profile.xlsx
-swift test
+# Regenerate only (needs openpyxl), after a change to the generator
+cd python && python fitsdkparser.py generate Profile.xlsx
 ```
 
 ## Key Choices
@@ -49,6 +48,8 @@ swift test
 - **Switch-based dispatch:** Generated code uses large switch statements rather than dictionaries for performance on mobile devices.
 - **Never trap on file data:** `rzfit_swift_string_for_type` receives every enum/typed value as `FIT_UINT32` and narrows it to the field's own type with `FIT_X(exactly: val)`. A value that does not fit (vendor enum, corrupt byte, or a file whose definition message declares a wider base type than the profile) falls through to the default `"fit_type_<type>_<val>"`. Plain `FIT_X(val)` would trap and kill the host app; `truncatingIfNeeded:` would return a plausible but wrong name (see PR #15 and its follow-up).
 - **Special field types handled:** The generator knows about component fields (multi-value packed into one), masked fields (bitwise extraction), offset fields (value + offset), and reference fields (conditional interpretation).
+
+- **Updates are run by hand, not by a scheduled action** (2026-12-27): pull requests nobody asked for would pile up unnoticed. Garmin made 14 releases in 2026. Most add a few names, some are large (21.217.0 changed about 3,000 generated lines), and skipping versions is fine, since each `Profile.xlsx` is complete.
 
 ## Patterns
 

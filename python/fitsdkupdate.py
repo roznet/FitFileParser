@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 
-# Two possible sources for the sdk:
+# Usually run through scripts/update-profile.sh, which also finds python and runs the tests.
 #
-#  1. (preferred) a clone of https://github.com/garmin/fit-sdk-tools
+# Three possible sources for the sdk:
+#
+#  0. (preferred) nothing to download first: the latest release on github
+#       ./fitsdkupdate.py --github [--check] [--sdk-version 21.223.0]
+#     This compares it with fitsdkversion.txt, and unless --check downloads Profile.xlsx, saves
+#     the version, regenerates the code and lists what changed in the profile
+#
+#  1. a clone of https://github.com/garmin/fit-sdk-tools
 #       git clone https://github.com/garmin/fit-sdk-tools  (or git pull to update)
 #       ./fitsdkupdate.py /path/to/fit-sdk-tools
 #     This copies Profile.xlsx and saves the version from the git tag in fitsdkversion.txt
@@ -13,7 +20,7 @@
 #       ./fitsdkupdate.py /path/to/FitSDKRElease_21.XX.00
 #     This will copy the profile, update the version.txt and update the fit sdk c source code comment with the latest version information
 #
-# After the update, run fitsdkparser.py to regenerate the code with the updated profile
+# After an update from 1 or 2, run fitsdkparser.py to regenerate the code with the updated profile
 #     ./fitsdkparser.py generate Profile.xlsx
 
 import re
@@ -22,6 +29,10 @@ import argparse
 import hashlib
 import os
 import shutil
+import sys
+import tempfile
+import json
+import urllib.request
 
 def file_fix_crlf(file_path):
     with open( file_path, 'rb' ) as of:
@@ -151,6 +162,94 @@ def update_from_sdk_tools(args):
     do_copy( profile_from, 'Profile.xlsx', True )
     save_version( version )
 
+SDK_TOOLS = 'garmin/fit-sdk-tools'
+
+def fetch( url ):
+    with urllib.request.urlopen( url, timeout=60 ) as response:
+        return response.read()
+
+def current_version():
+    with open( 'fitsdkversion.txt', 'r' ) as vf:
+        return vf.readline().strip()
+
+def profile_content( path ):
+    '''
+    what matters in a Profile.xlsx, as {description: definition}, to compare two versions
+    '''
+    import openpyxl
+    wb = openpyxl.load_workbook( path, read_only=True )
+    def rows( sheet, count ):
+        for row in list( wb[sheet].values )[1:]:
+            yield [ '' if x is None else str(x) for x in ( list(row) + [''] * count )[:count] ]
+    rv = {}
+    current = None
+    for name, base, value_name, value, _ in rows( 'Types', 5 ):
+        if name:
+            current = name
+            rv[ f'type {name}' ] = base
+        elif current and value_name:
+            rv[ f'{current}: {value_name}' ] = value
+    current = None
+    for row in rows( 'Messages', 13 ):
+        # num, type, array, components, scale, offset, units, bits
+        definition = ' '.join( x for x in [ row[1] ] + row[3:10] if x )
+        if row[0]:
+            current = row[0]
+            rv[ f'message {current}' ] = ''
+        elif current and row[2]:
+            # a sub field has no number, and the same name can be there for several references
+            reference = f' (when {row[11]} is {row[12]})' if row[11] else ''
+            rv[ f'{current}.{row[2]}{reference}' ] = definition
+    return rv
+
+def print_changes( before, after ):
+    added   = [ f'{k} = {after[k]}' if after[k] else k for k in after if k not in before ]
+    removed = [ f'{k} = {before[k]}' if before[k] else k for k in before if k not in after ]
+    changed = [ f'{k}: {before[k]} -> {after[k]}' for k in after if k in before and before[k] != after[k] ]
+    for title,lines in ( ('Added', added), ('Removed', removed), ('Changed', changed) ):
+        print( f'{title}: {len(lines)}' )
+        for line in lines:
+            print( f'  {line}' )
+
+def update_from_github(args):
+    current = current_version()
+    version = args.sdk_version
+    if not version:
+        version = json.loads( fetch( f'https://api.github.com/repos/{SDK_TOOLS}/releases/latest' ) )['tag_name']
+    if not re.fullmatch( r'[0-9]+\.[0-9]+\.[0-9]+', version ):
+        sys.exit( f'Unexpected version {version}' )
+    if version == current:
+        print( f'Up to date: {current}' )
+        return
+    print( f'Profile {current} -> {version}' )
+
+    # Profile.xlsx is in git lfs: the file in git is a pointer with the sha256 of the content
+    pointer = fetch( f'https://raw.githubusercontent.com/{SDK_TOOLS}/{version}/Profile.xlsx' )
+    expected = re.search( rb'oid sha256:([0-9a-f]{64})', pointer[:300] )
+    if not expected:
+        sys.exit( 'Profile.xlsx is no longer a git lfs pointer, update this script' )
+    content = fetch( f'https://media.githubusercontent.com/media/{SDK_TOOLS}/{version}/Profile.xlsx' )
+    if hashlib.sha256( content ).hexdigest() != expected[1].decode():
+        sys.exit( 'Profile.xlsx: the download does not match its sha256' )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join( tmp, 'Profile.xlsx' )
+        with open( path, 'wb' ) as of:
+            of.write( content )
+        print_changes( profile_content( 'Profile.xlsx' ), profile_content( path ) )
+        if args.check:
+            return
+        shutil.copyfile( path, 'Profile.xlsx' )
+
+    result = subprocess.run( [ sys.executable, 'fitsdkparser.py', 'generate', 'Profile.xlsx' ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True )
+    # the generator only logs an error when a column of the spreadsheet moved
+    if result.returncode != 0 or 'ERROR' in result.stdout:
+        print( result.stdout )
+        sys.exit( 'fitsdkparser.py failed: did the format of Profile.xlsx change?' )
+    with open( 'fitsdkversion.txt', 'w' ) as of:
+        of.write( version )
+    print( f'Regenerated the code for {version}' )
+
 def check_diffs(args):
     if os.path.isdir( args.sdkpath ) and not os.path.isdir( os.path.join( args.sdkpath, 'c' ) ) and os.path.isfile( os.path.join( args.sdkpath, 'Profile.xlsx' ) ):
         update_from_sdk_tools(args)
@@ -195,12 +294,21 @@ def check_diffs(args):
             save_version( version )
 if __name__ == "__main__":
     parser = argparse.ArgumentParser( description='update Profile.xlsx and version from fit-sdk-tools repo or full fit sdk' )
-    parser.add_argument( 'sdkpath', help='path to fit-sdk-tools clone or unzipped FitSDKRelease' )
+    parser.add_argument( 'sdkpath', nargs='?', help='path to fit-sdk-tools clone or unzipped FitSDKRelease' )
+    parser.add_argument( '--github', action='store_true', help='use a release of github.com/garmin/fit-sdk-tools, and regenerate the code' )
+    parser.add_argument( '--check', action='store_true', help='with --github: only show what would change' )
+    parser.add_argument( '--sdk-version', help='with --github: this version instead of the latest' )
     parser.add_argument( '-v', '--verbose', action='store_true' )
     parser.add_argument( '-d', '--diff', action='store_true', help='start ksdiff to look at diff' )
     parser.add_argument( '-o', '--output', default='../Sources/FitFileParserC' )
     args = parser.parse_args()
 
-    check_diffs( args )
+    if args.github:
+        os.chdir( os.path.dirname( os.path.abspath( __file__ ) ) )
+        update_from_github( args )
+    elif args.sdkpath:
+        check_diffs( args )
+    else:
+        parser.error( 'sdkpath or --github is needed' )
 
 

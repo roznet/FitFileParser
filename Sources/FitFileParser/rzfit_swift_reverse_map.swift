@@ -8774,6 +8774,10 @@ fileprivate func rzfit_swift_reverse_value_manufacturer(value : String) -> RzFit
     case "purple_dog_custom": return .string("361")
     case "362": return .string("nua")
     case "nua": return .string("362")
+    case "363": return .string("trainer_kit")
+    case "trainer_kit": return .string("363")
+    case "364": return .string("yakuru")
+    case "yakuru": return .string("364")
     case "5759": return .string("actigraphcorp")
     case "actigraphcorp": return .string("5759")
    default: return .unknown
