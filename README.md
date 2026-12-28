@@ -72,7 +72,8 @@ Alternatively you can use the convenience optional computed property to get the 
 The package also builds `fitjson`, which turns a FIT file into JSON. It builds on macOS and Linux, and CI builds static Linux binaries (x86_64 and arm64) that need no Swift runtime.
 
 ```
-fitjson activity <file|-> [--no-records] [--include-unknown]   the whole file as one JSON document
+fitjson activity <file|-> [--no-records] [--include-unknown] [--efforts]   the whole file as one JSON document
+fitjson efforts  <document|->                                    the best efforts of such a document
 fitjson dump     <file|-> [--mode generic|fast]                 every message and field, one JSON line each
 fitjson bench    <file> [-n iterations] [--only generic+activity]
 ```
@@ -88,6 +89,15 @@ fitjson bench    <file> [-n iterations] [--only generic+activity]
 ```
 
 Values keep FIT's names, with scale and offset applied: times are UTC epoch seconds, positions are degrees split into `_lat`/`_long`, arrays are JSON arrays and developer fields keep the `developer_` prefix. `--no-records` leaves out the records and other per-second messages (`hrv`, sensor data), and keeps one `device_info` per device with the latest value of each field, for a summary of a few KB. `--include-unknown` adds the fields and messages the profile doesn't name.
+
+`--efforts` adds the best effort curves of each session (see `BestEfforts` below), also with `--no-records`:
+
+```json
+"efforts":{"version":5,"sessions":[
+  {"power":{"points":[[5,410,1203,0],[300,212.4,87,12],...],"joined":[[300,320,200,0,100]]},"hr":{...},"pace":{...},"climb_rate":{...}}]}
+```
+
+A point is seconds (metres for `pace`), value, start in the session and seconds standing still (`null`: not known). `joined` has the points that are better across pauses, with the paused seconds at the end, or `null`. `"points":[]` was not recorded, is too short or isn't for that sport. Not calculated is never empty: `efforts` is missing without the option, and `fitjson efforts` gives `"sessions":null` for a document without its records.
 
 For a truncated or damaged file the output has the messages that could be read. `activity` then adds `"incomplete":"truncated"` or `"incomplete":"decode_error"` after `schema`, and `fitjson` prints a warning on stderr; the exit code stays 0. In the library, see `FitFile.decodeStatus`.
 

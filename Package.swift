@@ -39,7 +39,7 @@ let package = Package(
         // JSON output shared by fitjson and the golden tests. Not a product: internal to the package.
         .target(
             name: "FitJSONCore",
-            dependencies: ["FitFileParser"]),
+            dependencies: ["FitFileParser", "BestEfforts"]),
         .executableTarget(
             name: "fitjson",
             dependencies: ["FitFileParser", "FitJSONCore"]),

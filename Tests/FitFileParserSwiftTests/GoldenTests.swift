@@ -102,6 +102,7 @@ final class GoldenTests: XCTestCase {
     static let activityVariants: [(name: String, options: FitActivity.Options)] = [
         ("activity", FitActivity.Options()),
         ("activity-norecords", FitActivity.Options(records: false)),
+        ("activity-efforts", FitActivity.Options(records: false, efforts: true)),
     ]
 
     func testActivityGoldenPublicSamples() throws {
@@ -122,7 +123,7 @@ final class GoldenTests: XCTestCase {
         }
     }
 
-    /// `fitjson activity` output, with and without records: `<file>.<variant>.json`, or
+    /// `fitjson activity` output, with and without records, and with the best efforts: `<file>.<variant>.json`, or
     /// `<file>.<variant>.summary.json` (hash and size) when it is larger than summaryThreshold.
     func checkActivity(file: URL, goldenDirectory: URL, allowSummary: Bool) throws {
         let fit = FitFile(data: try Data(contentsOf: file), parsingType: .generic)

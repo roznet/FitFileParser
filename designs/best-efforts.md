@@ -6,7 +6,7 @@
 
 One calculation for the ConnectStats app and server (roznet/connectstats#186). It lives here because `fitjson` is built here for the server, and this package has no dependencies: the one place both can use.
 
-**The definition isn't here.** It is `designs/best-efforts.md` of connectstats_server, with the reasons for every limit. This is a port of its `api/lib/ActivityEfforts.php`, with the parts of `ActivityMetrics.php` it needs, and `BestEfforts.version` is its `VERSION`. Never change a rule on one side only.
+**The definition isn't here.** It is `designs/best-efforts.md` of connectstats_server, with the reasons for every limit. `BestEfforts.version` is its version. This started as a port of the server's `api/lib/ActivityEfforts.php`, with the parts of `ActivityMetrics.php` it needs. The server is to take its curves from `fitjson` instead (roznet/connectstats_server#105). Until it has switched, never change a rule on one side only.
 
 ## Files
 
@@ -16,6 +16,16 @@ One calculation for the ConnectStats app and server (roznet/connectstats#186). I
 | `Timeline.swift` | The timer's time as nodes, what each step adds, and the holes: jumps, vehicles, lifts, wrong heart rate |
 | `Records.swift` | The records of a session, its pauses, standing still |
 | `Activity+FitFile.swift` | The input from a `FitFile`. The only file that imports anything |
+
+## In `fitjson`
+
+`Sources/FitJSONCore/FitEfforts.swift` writes the curves, in the form the server stores: `fitjson activity --efforts` for a FIT file, `fitjson efforts` for a document of `fitjson activity`. The format is in its header comment and the README.
+
+- **From the file, not from the document**: `--no-records --efforts` gives the curves too.
+- **`fitjson efforts` is there for the server's tests**: the shared cases and random activities are columns, not FIT files, and must go through the binary that calculates in production.
+- **"Not recorded" is `[]`, "not calculated" is never `[]`**: no `efforts` without the option, `"sessions": null` without records. The server stores the two differently.
+- `efforts` is a new key only on request, so `schema` stays 1.
+- It costs 45 ms and no memory worth noting on a 12-hour file (430 ms without), because the records are looked up once more. Not worth sharing them with the JSON columns, which are text by then.
 
 ## Choices
 
@@ -30,7 +40,8 @@ One calculation for the ConnectStats app and server (roznet/connectstats#186). I
 
 - `Tests/BestEffortsTests/cases/`: a copy of the 22 files of connectstats_server `setup/efforts_cases/`. **After a new version there: copy them again, change `version`, make the tests pass.**
 - Every duration against every window, on random activities.
-- When it was written (2026-12-28): the same 506 points as the PHP, to the last digit, on 43 FIT files of this repository and the app's.
+- When it was written (2026-12-28): the same 506 points as the PHP, to the last digit, on 43 FIT files of this repository and the app's. The output of `fitjson` too, on 44 sessions of such files and 400 random activities (5,629 points).
+- `GoldenTests` pin `activity-efforts` for every sample, and CI compares the static Linux binaries with them.
 
 ## Gotchas
 

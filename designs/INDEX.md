@@ -33,5 +33,5 @@ Key exports: `fitjson` (`activity`, `dump`, `bench`), `FitJSONCore.FitActivity`,
 
 ### Best Efforts
 Best power, heart rate, pace and climb rate of an activity, exact, for any duration or distance. A library of its own in this package, for ConnectStats (app and, later, server).
-Key exports: `BestEfforts.curves(of:sizes:)`, `BestEfforts.Activity(fitFile:)`, `BestEfforts.version`
+Key exports: `BestEfforts.curves(of:sizes:)`, `BestEfforts.Activity(fitFile:)`, `BestEfforts.version`; in `fitjson`: `activity --efforts`, `efforts` (`FitJSONCore.FitEfforts`)
 → Full doc: best-efforts.md

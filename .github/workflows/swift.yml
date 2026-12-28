@@ -100,10 +100,11 @@ jobs:
               grep -q "\"$sha\"" "$golden/$name.$mode.summary.json" && echo "same    $name $mode (sha256)" || { echo "DIFFERS $name $mode"; status=1; }
             fi
           done
-          # fitjson activity, with and without records
-          for variant in activity activity-norecords; do
+          # fitjson activity, with and without records, and with the best efforts
+          for variant in activity activity-norecords activity-efforts; do
             flags=""
             [ "$variant" = activity-norecords ] && flags="--no-records"
+            [ "$variant" = activity-efforts ] && flags="--no-records --efforts"
             ./fitjson-linux-${{ matrix.arch }} activity "$f" $flags > out.json
             if [ -f "$golden/$name.$variant.json" ]; then
               cmp -s out.json "$golden/$name.$variant.json" && echo "same    $name $variant" || { echo "DIFFERS $name $variant"; status=1; }
