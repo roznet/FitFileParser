@@ -6,7 +6,7 @@
 
 One calculation for the ConnectStats app and server (roznet/connectstats#186). It lives here because `fitjson` is built here for the server, and this package has no dependencies: the one place both can use.
 
-**The definition isn't here.** It is `designs/best-efforts.md` of connectstats_server, with the reasons for every limit. `BestEfforts.version` is its version. This started as a port of the server's `api/lib/ActivityEfforts.php`, with the parts of `ActivityMetrics.php` it needs. The server is to take its curves from `fitjson` instead (roznet/connectstats_server#105). Until it has switched, never change a rule on one side only.
+**The definition isn't here.** It is `designs/best-efforts.md` of connectstats_server, with the reasons for every limit. `BestEfforts.version` is its version. **This is the only calculation**: the server takes its curves from `fitjson` (roznet/connectstats_server#105), and refuses a `fitjson` whose version isn't the one it expects. It started as a port of the server's PHP, which is gone. A new version needs a release here, then the server's `Dockerfile` and `ActivityEfforts::VERSION` together.
 
 ## Files
 
@@ -45,5 +45,5 @@ One calculation for the ConnectStats app and server (roznet/connectstats#186). I
 
 ## Gotchas
 
-- A start plus a duration can pass the last record by a rounding error when times aren't whole seconds: `point()` limits it. PHP only warns there, Swift would stop.
+- A start plus a duration can pass the last record by a rounding error when times aren't whole seconds: `point()` limits it. Swift would stop there.
 - 12 hours of records with the server's sizes: about 25 ms in release, 30 times that in debug.

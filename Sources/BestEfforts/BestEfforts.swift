@@ -4,9 +4,9 @@
 //
 //  The best average over each duration, or the shortest time over each distance, of an activity.
 //
-//  The definition and its reasons are in connectstats_server, `designs/best-efforts.md`: this is the same
-//  calculation as its `api/lib/ActivityEfforts.php`, with the same version number, proved by the same files
-//  (`setup/efforts_cases/`, a copy is in Tests/BestEffortsTests/cases). A change here is a change there.
+//  The definition and its reasons are in connectstats_server, `designs/best-efforts.md`. The server takes its curves
+//  from here, through `fitjson`. Proved by its files (`setup/efforts_cases/`, a copy is in Tests/BestEffortsTests/cases).
+//  A change starts with the definition there.
 //
 //  Pure: no Foundation, no I/O. The input is what `fitjson activity` writes: the records column by column, the
 //  sessions and the timer events. `Activity(fitFile:)` makes it from a FIT file.
@@ -14,7 +14,8 @@
 
 public enum BestEfforts {
 
-    /// The definition's version, `ActivityEfforts::VERSION` on the server. Curves of two versions don't compare.
+    /// The definition's version. The server stores nothing when it isn't its `ActivityEfforts::VERSION`. Curves of two
+    /// versions don't compare.
     public static let version = 5
 
     public enum Metric: String, CaseIterable {
