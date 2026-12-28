@@ -91,6 +91,18 @@ Values keep FIT's names, with scale and offset applied: times are UTC epoch seco
 
 For a truncated or damaged file the output has the messages that could be read. `activity` then adds `"incomplete":"truncated"` or `"incomplete":"decode_error"` after `schema`, and `fitjson` prints a warning on stderr; the exit code stays 0. In the library, see `FitFile.decodeStatus`.
 
+## Best efforts: `BestEfforts`
+
+A second library of the package calculates the best power and heart rate over a duration, the best pace over a distance and the best climb rate of an activity. It is exact (no resampling), linear per duration, and never goes over a pause unless asked.
+
+```swift
+import FitFileParser
+import BestEfforts
+
+let curves = BestEfforts.curves(of: BestEfforts.Activity(fitFile: fitFile))   // one per session
+curves[0][.power]?.points.first { $0.size == 1200 }?.value                    // best 20 min, in W
+```
+
 ## Approach
 
 This code builds upon the example c code from the official SDK and integrate it into swift to generate a native object with an array of messages made of native swift dictionaries. It adds support for developer fields and a  `.generic` parsing mode to process any message and field not predefined in the profile.
