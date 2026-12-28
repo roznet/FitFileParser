@@ -4,8 +4,8 @@
 //
 //  `fitjson activity`: the whole file as one JSON document, for the ConnectStats server.
 //  Faithful to FIT: messages and fields keep the names FitFileParser gives them, values
-//  have scale and offset applied, nothing is derived. Choosing and summarising is the
-//  caller's job.
+//  have scale and offset applied, nothing is derived except `efforts`, on request.
+//  Choosing and summarising is the caller's job.
 //
 //    {
 //      "schema": 1,
@@ -18,6 +18,7 @@
 //        "count": 1664,
 //        "columns": {"timestamp": [...], "heart_rate": [152, null, ...], ...}
 //      },
+//      "efforts": {"version": 5, "sessions": [...]},   only with the option: see FitEfforts.swift
 //      "units": {"session": {"total_ascent": "m"}, "record": {"heart_rate": "bpm"}}
 //    }
 //
@@ -38,10 +39,13 @@
 //    `device_index`, with the latest value of each field (`lastPerDevice`).
 //  - includeUnknown: true keeps fields the profile doesn't name (`*field_num_N`) and
 //    messages it doesn't name (`mesg_num_N`).
+//  - efforts: true adds the best effort curves. Also with `records: false`: they are calculated
+//    from the file, not from the document.
 //
 
 import Foundation
 import FitFileParser
+import BestEfforts
 
 public enum FitActivity {
 
@@ -61,9 +65,11 @@ public enum FitActivity {
     public struct Options {
         public var records: Bool
         public var includeUnknown: Bool
-        public init(records: Bool = true, includeUnknown: Bool = false) {
+        public var efforts: Bool
+        public init(records: Bool = true, includeUnknown: Bool = false, efforts: Bool = false) {
             self.records = records
             self.includeUnknown = includeUnknown
+            self.efforts = efforts
         }
     }
 
@@ -137,6 +143,10 @@ public enum FitActivity {
             if !recordUnits.isEmpty {
                 units["record"] = recordUnits
             }
+        }
+
+        if options.efforts {
+            sink.write(",\"efforts\":" + FitEfforts.json(BestEfforts.curves(of: BestEfforts.Activity(fitFile: fitFile))))
         }
 
         sink.write(",\"units\":{")

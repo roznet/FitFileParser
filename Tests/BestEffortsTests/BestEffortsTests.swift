@@ -21,29 +21,15 @@ final class BestEffortsTests: XCTestCase {
 
     // MARK: - Shared cases
 
-    /// `fitjson activity`'s document, or a shared case, as input
-    func activity(sessions: [[String: Any]], events: [[String: Any]], columns: [String: [Any]]) -> BestEfforts.Activity {
-        func number(_ v: Any?) -> Double? { return (v as? NSNumber)?.doubleValue }
-        return BestEfforts.Activity(
-            sessions: sessions.map {
-                BestEfforts.Session(sport: $0["sport"] as? String, subSport: $0["sub_sport"] as? String,
-                                    startTime: number($0["start_time"]), totalElapsedTime: number($0["total_elapsed_time"]))
-            },
-            events: events.map {
-                BestEfforts.Event(event: $0["event"] as? String, eventType: $0["event_type"] as? String, timestamp: number($0["timestamp"]))
-            },
-            columns: columns.mapValues { $0.map { number($0) } })
-    }
-
     func json(_ url: URL) throws -> [String: Any] {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
     func sharedCase(_ name: String) throws -> (activity: BestEfforts.Activity, expected: [[String: Any]]) {
         let object = try json(Self.tests.appendingPathComponent("cases/\(name).json"))
-        return (activity(sessions: try XCTUnwrap(object["sessions"] as? [[String: Any]]),
+        return (FitEfforts.activity(sessions: try XCTUnwrap(object["sessions"] as? [[String: Any]]),
                          events: try XCTUnwrap(object["events"] as? [[String: Any]]),
-                         columns: try XCTUnwrap(object["columns"] as? [String: [Any]])),
+                                    columns: try XCTUnwrap(object["columns"] as? [String: [Any]])),
                 try XCTUnwrap(object["expected"] as? [[String: Any]]))
     }
 
@@ -189,13 +175,77 @@ final class BestEffortsTests: XCTestCase {
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(FitActivity.string(generic).utf8)) as? [String: Any])
             let messages = object["messages"] as? [String: [[String: Any]]] ?? [:]
             let records = object["records"] as? [String: Any]
-            let expected = BestEfforts.curves(of: activity(sessions: messages["session"] ?? [], events: messages["event"] ?? [],
+            let expected = BestEfforts.curves(of: FitEfforts.activity(sessions: messages["session"] ?? [], events: messages["event"] ?? [],
                                                            columns: records?["columns"] as? [String: [Any]] ?? [:]))
             XCTAssertEqual(BestEfforts.curves(of: BestEfforts.Activity(fitFile: generic)), expected, name)
             XCTAssertEqual(BestEfforts.curves(of: BestEfforts.Activity(fitFile: FitFile(data: data, parsingType: .fast))), expected, "\(name) fast")
             withPoints += expected.contains { $0.values.contains { !$0.points.isEmpty } } ? 1 : 0
         }
         XCTAssertGreaterThan(withPoints, 2)
+    }
+
+    // MARK: - fitjson
+
+    /// The points of the output, as the tests compare them
+    func points(_ json: Any?) -> [BestEfforts.Point] {
+        return (json as? [[Any]] ?? []).map {
+            let n = $0.map { ($0 as? NSNumber)?.doubleValue }
+            return BestEfforts.Point(size: n[0] ?? .nan, value: n[1] ?? .nan, start: n[2] ?? .nan, standingStill: n[3], paused: n.count > 4 ? n[4] ?? .nan : 0)
+        }
+    }
+
+    func parsed(_ text: String?) throws -> [String: Any] {
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(text).utf8)) as? [String: Any])
+    }
+
+    func assertWritten(_ efforts: [String: Any], _ curves: [[BestEfforts.Metric: BestEfforts.Curve]], _ label: String) throws {
+        XCTAssertEqual(efforts["version"] as? Int, BestEfforts.version, label)
+        let sessions = try XCTUnwrap(efforts["sessions"] as? [[String: [String: Any]]], label)
+        XCTAssertEqual(sessions.count, curves.count, label)
+        for (written, curve) in zip(sessions, curves) {
+            XCTAssertEqual(Set(written.keys), ["power", "hr", "pace", "climb_rate"], label)
+            for metric in BestEfforts.Metric.allCases {
+                let one = try XCTUnwrap(written[metric.rawValue])
+                XCTAssertEqual(points(one["points"]), curve[metric]?.points, "\(label) \(metric)")
+                XCTAssertEqual(points(one["joined"]), curve[metric]?.joined, "\(label) \(metric) joined")
+                XCTAssertTrue((one["points"] as? [[Any]])?.allSatisfy { $0.count == 4 } ?? false, label)
+                XCTAssertEqual(one["joined"] is NSNull, curve[metric]?.joined.isEmpty, "\(label) \(metric): null when nothing is better joined")
+            }
+        }
+    }
+
+    /// `fitjson efforts` on a document: what the server's tests run the shared cases through
+    func testEffortsOfADocument() throws {
+        for name in ["pause", "multisport", "not_recorded", "marathon"] {
+            let object = try json(Self.tests.appendingPathComponent("cases/\(name).json"))
+            let document = try JSONSerialization.data(withJSONObject: [
+                "messages": ["session": object["sessions"], "event": object["events"]], "records": ["columns": object["columns"]]])
+            try assertWritten(try parsed(FitEfforts.json(document: document)), BestEfforts.curves(of: try sharedCase(name).activity), name)
+        }
+        func efforts(_ text: String) -> String? { return FitEfforts.json(document: Data(text.utf8)) }
+        let empty = #"{"joined":null,"points":[]}"#
+        XCTAssertEqual(efforts(#"{"messages":{"session":[{"sport":"cycling","start_time":1000}]}}"#), #"{"version":5,"sessions":null}"#, "no records: not calculated")
+        XCTAssertEqual(efforts(#"{"messages":{"session":[{"sport":"cycling","start_time":1000}]},"records":{"count":0,"columns":{}}}"#),
+                       "{\"version\":5,\"sessions\":[{\"climb_rate\":\(empty),\"hr\":\(empty),\"pace\":\(empty),\"power\":\(empty)}]}", "nothing recorded")
+        XCTAssertEqual(efforts(#"{"messages":{},"records":{"count":0,"columns":{}}}"#), #"{"version":5,"sessions":[]}"#)
+        XCTAssertNil(efforts("[]"))
+        XCTAssertNil(efforts("not JSON"))
+    }
+
+    /// `fitjson activity --efforts`: the curves of the file, the same with and without its records, and the rest unchanged
+    func testEffortsOfFitFiles() throws {
+        for name in try FileManager.default.contentsOfDirectory(atPath: Self.samples.path).filter({ $0.hasSuffix(".fit") }).sorted() {
+            let fit = FitFile(data: try Data(contentsOf: Self.samples.appendingPathComponent(name)), parsingType: .generic)
+            let curves = BestEfforts.curves(of: BestEfforts.Activity(fitFile: fit))
+            for records in [true, false] {
+                let text = FitActivity.string(fit, options: .init(records: records, efforts: true))
+                let efforts = ",\"efforts\":" + FitEfforts.json(curves)
+                XCTAssertTrue(text.contains(efforts), name)
+                XCTAssertEqual(text.replacingOccurrences(of: efforts, with: ""), FitActivity.string(fit, options: .init(records: records)), name)
+                try assertWritten(try XCTUnwrap(try parsed(text)["efforts"] as? [String: Any]), curves, name)
+            }
+            XCTAssertEqual(FitEfforts.json(document: Data(FitActivity.string(fit).utf8)), FitEfforts.json(curves), "\(name): from its document")
+        }
     }
 
     func testTwelveHours() {

@@ -3,7 +3,8 @@
 //  fitjson
 //
 //  Command-line access to FitFileParser.
-//    fitjson activity <file|-> [--no-records] [--include-unknown]   the file as one JSON document
+//    fitjson activity <file|-> [--no-records] [--include-unknown] [--efforts]   the file as one JSON document
+//    fitjson efforts <document|->                   the best efforts of such a document, as JSON
 //    fitjson dump  <file|-> [--mode generic|fast]   every message and field, one JSON line each
 //    fitjson bench <file> [-n N]                    parse timings for .fast and .generic
 //
@@ -17,7 +18,8 @@ import FitFileParser
 import FitJSONCore
 
 let usage = """
-    usage: fitjson activity <file|-> [--no-records] [--include-unknown]
+    usage: fitjson activity <file|-> [--no-records] [--include-unknown] [--efforts]
+           fitjson efforts <document.json|->
            fitjson dump  <file|-> [--mode generic|fast]
            fitjson bench <file> [-n iterations] [--only generic+activity]
     """
@@ -39,17 +41,19 @@ func warnIfIncomplete(_ fit: FitFile, _ path: String) {
     }
 }
 
-func readInput(_ path: String) throws -> Data {
-    let data: Data
+func readData(_ path: String) throws -> Data {
     if path == "-" {
-        data = FileHandle.standardInput.readDataToEndOfFile()
-    } else {
-        do {
-            data = try Data(contentsOf: URL(fileURLWithPath: path))
-        } catch {
-            throw CommandError(message: "cannot read \(path)")
-        }
+        return FileHandle.standardInput.readDataToEndOfFile()
     }
+    do {
+        return try Data(contentsOf: URL(fileURLWithPath: path))
+    } catch {
+        throw CommandError(message: "cannot read \(path)")
+    }
+}
+
+func readInput(_ path: String) throws -> Data {
+    let data = try readData(path)
     // A FIT file has ".FIT" at bytes 8 to 11 of its header.
     guard data.count >= 12, data[data.startIndex + 8 ..< data.startIndex + 12].elementsEqual(Array(".FIT".utf8)) else {
         throw CommandError(message: "\(path): not a FIT file")
@@ -102,7 +106,7 @@ func runDump(_ args: ArraySlice<String>) throws {
 }
 
 func runActivity(_ args: ArraySlice<String>) throws {
-    let (positional, options) = try parseOptions(args, known: [], flags: ["--no-records", "--include-unknown"])
+    let (positional, options) = try parseOptions(args, known: [], flags: ["--no-records", "--include-unknown", "--efforts"])
     guard positional.count == 1 else {
         throw CommandError(message: "activity takes one file\n" + usage)
     }
@@ -113,9 +117,22 @@ func runActivity(_ args: ArraySlice<String>) throws {
     }
     warnIfIncomplete(fit, positional[0])
     let activityOptions = FitActivity.Options(records: options["--no-records"] == nil,
-                                              includeUnknown: options["--include-unknown"] != nil)
+                                              includeUnknown: options["--include-unknown"] != nil,
+                                              efforts: options["--efforts"] != nil)
     var sink = StandardOutputSink()
     FitActivity.write(fit, options: activityOptions, to: &sink)
+}
+
+/// From a document of `fitjson activity`, not a FIT file
+func runEfforts(_ args: ArraySlice<String>) throws {
+    let (positional, _) = try parseOptions(args, known: [])
+    guard positional.count == 1 else {
+        throw CommandError(message: "efforts takes one document\n" + usage)
+    }
+    guard let json = FitEfforts.json(document: try readData(positional[0])) else {
+        throw CommandError(message: "\(positional[0]): not a document of fitjson activity")
+    }
+    print(json)
 }
 
 func runBench(_ args: ArraySlice<String>) throws {
@@ -138,6 +155,7 @@ func runBench(_ args: ArraySlice<String>) throws {
         (".generic+fields", { FitFile(data: data, parsingType: .generic).messages.reduce(0) { $0 + $1.interpretedFields().count } }),
         (".generic+dump", { FitDump.string(FitFile(data: data, parsingType: .generic)).utf8.count }),
         (".generic+activity", { FitActivity.string(FitFile(data: data, parsingType: .generic)).utf8.count }),
+        (".generic+activity+efforts", { FitActivity.string(FitFile(data: data, parsingType: .generic), options: .init(efforts: true)).utf8.count }),
     ]
     print("| file | mode | iterations | min | median | max |")
     print("|------|------|-----------:|----:|-------:|----:|")
@@ -167,6 +185,7 @@ guard arguments.count >= 2 else {
 do {
     switch arguments[1] {
     case "activity": try runActivity(arguments.dropFirst(2))
+    case "efforts": try runEfforts(arguments.dropFirst(2))
     case "dump": try runDump(arguments.dropFirst(2))
     case "bench": try runBench(arguments.dropFirst(2))
     case "-h", "--help", "help": print(usage)

@@ -332,7 +332,7 @@ Nothing else in the public Swift API changes.
 
 ## Phase 3: `fitjson activity` (schema 1)
 
-`fitjson activity <file|-> [--no-records] [--include-unknown]`, for the ConnectStats server: the import step (`--no-records`) and the MCP server (full). `FitJSONCore/FitActivity.swift`; the format is in its header comment and the README.
+`fitjson activity <file|-> [--no-records] [--include-unknown] [--efforts]`, for the ConnectStats server: the import step (`--no-records`) and the MCP server (full). `FitJSONCore/FitActivity.swift`; the format is in its header comment and the README.
 
 Layout, decided 2026-12-05. It replaces the curated draft in health-mcp.md (`devices`, `splits`, `time_in_zone` with `bounds`/`seconds`):
 - `messages`: every message except `record`, grouped by FIT name, in file order. A curated layout would rename and pick fields, which is the MCP server's job, and would hide new messages until someone adds them. Grouping is also simpler, and `session` and `sport` are arrays because multisport files have several.
@@ -344,6 +344,7 @@ Layout, decided 2026-12-05. It replaces the curated draft in health-mcp.md (`dev
 - Droplet cost per file (2 AMD vCPU, through PHP `shell_exec`): 3.4 ms fixed for the process (start, Foundation), then a cold parse. On a 48 KB file, 13.4 ms in all, vs 5.2 ms for the warm in-process parse and 13.3 ms for phpFITFileAnalysis. For bulk reprocessing, a batch mode (many files per process) would remove the per-process cost.
 - `incomplete` (2.2.0): `"truncated"` or `"decode_error"` after `schema`, only when the file was not fully decoded, so complete files are byte-identical and `schema` stays 1. Exit code 0, with a one-line warning on stderr. It is a warning, not a reason to reject a file: some tools write a wrong CRC after good data.
 - `--include-unknown` keeps `*field_num_N` fields and `mesg_num_N` messages.
+- `--efforts` adds the best effort curves, the only thing in the document that is derived: [Best Efforts](./best-efforts.md).
 
 Arrays: the C layer sets `string_is_array` to 2 for numeric arrays (1 was enum arrays), and `FitMessage.isArray(key:)` exposes it, so `activity` splits `"a|b|c"` only for real arrays, never for a string from the file. `FitMessage.profileUnit(key:)` gives the unit of array fields. Both are additive; the dump and its goldens are unchanged.
 
