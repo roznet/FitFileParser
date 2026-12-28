@@ -1,0 +1,16 @@
+{
+ "about": "4 s: under the shortest duration and distance",
+ "sessions": [{"sport":"running","start_time":1700000000,"total_elapsed_time":4}],
+ "events": [{"event":"timer","event_type":"start","timestamp":1700000000},{"event":"timer","event_type":"stop_all","timestamp":1700000004}],
+ "columns": {
+  "timestamp": [1700000000,1700000001,1700000002,1700000003,1700000004],
+  "power": [300,300,300,300,300],
+  "heart_rate": [150,150,150,150,150],
+  "speed": [4,4,4,4,4],
+  "distance": [0,4,8,12,16],
+  "altitude": [500,500,500,500,500]
+ },
+ "expected": [
+  {"power":{"points":[],"joined":null},"hr":{"points":[],"joined":null},"pace":{"points":[],"joined":null},"climb_rate":{"points":[],"joined":null}}
+ ]
+}

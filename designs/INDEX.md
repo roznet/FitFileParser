@@ -30,3 +30,8 @@ Key exports: `fitsdkparser.py`, `fitsdkupdate.py`
 Building on Linux and shipping a static `fitjson` CLI: golden tests (`fitjson dump` of every sample in both modes, `fitjson activity` with and without records), benchmark baseline, generator/C/Swift split, SPM layout, Linux CI, static musl build, public API impact, the `activity` schema 1 document.
 Key exports: `fitjson` (`activity`, `dump`, `bench`), `FitJSONCore.FitActivity`, `FitJSONCore.FitDump`, `FitMessage.isArray(key:)`, `GoldenTests`, `ActivityTests`, `scripts/golden-full.sh`
 → Full doc: linux-port.md
+
+### Best Efforts
+Best power, heart rate, pace and climb rate of an activity, exact, for any duration or distance. A library of its own in this package, for ConnectStats (app and, later, server).
+Key exports: `BestEfforts.curves(of:sizes:)`, `BestEfforts.Activity(fitFile:)`, `BestEfforts.version`
+→ Full doc: best-efforts.md

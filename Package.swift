@@ -13,6 +13,9 @@ let package = Package(
         .library(
             name: "FitFileParser",
             targets: ["FitFileParser"]),
+        .library(
+            name: "BestEfforts",
+            targets: ["BestEfforts"]),
         .executable(
             name: "fitjson",
             targets: ["fitjson"]),
@@ -29,6 +32,10 @@ let package = Package(
         .target(
             name: "FitFileParser",
             dependencies: ["FitFileParserC"]),
+        // Best power, heart rate, pace and climb rate of an activity, by the definition of connectstats_server.
+        .target(
+            name: "BestEfforts",
+            dependencies: ["FitFileParser"]),
         // JSON output shared by fitjson and the golden tests. Not a product: internal to the package.
         .target(
             name: "FitJSONCore",
@@ -40,6 +47,11 @@ let package = Package(
             name: "FitFileParserSwiftTests",
             dependencies: ["FitFileParser", "FitJSONCore"],
             exclude: [ "samples", "golden" ]
+        ),
+        .testTarget(
+            name: "BestEffortsTests",
+            dependencies: ["BestEfforts", "FitFileParser", "FitJSONCore"],
+            exclude: [ "cases" ]
         )
 
     ]
