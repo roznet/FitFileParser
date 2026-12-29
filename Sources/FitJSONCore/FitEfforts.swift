@@ -5,10 +5,10 @@
 //  The best effort curves of `fitjson`, in the form the ConnectStats server stores them:
 //
 //    {
-//      "version": 5,                       BestEfforts.version, of the definition
+//      "version": 6,                       BestEfforts.version, of the definition
 //      "sessions": [                       one per session message, in the same order
 //        {"climb_rate": {"joined": null, "points": []},
-//         "hr": {...}, "pace": {...},
+//         "developer_power": {...}, "hr": {...}, "pace": {...},
 //         "power": {"joined": [[300, 320, 200, 0, 100]], "points": [[5, 410, 1203, 0], ...]}}
 //      ]
 //    }

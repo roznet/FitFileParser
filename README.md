@@ -93,8 +93,8 @@ Values keep FIT's names, with scale and offset applied: times are UTC epoch seco
 `--efforts` adds the best effort curves of each session (see `BestEfforts` below), also with `--no-records`:
 
 ```json
-"efforts":{"version":5,"sessions":[
-  {"power":{"points":[[5,410,1203,0],[300,212.4,87,12],...],"joined":[[300,320,200,0,100]]},"hr":{...},"pace":{...},"climb_rate":{...}}]}
+"efforts":{"version":6,"sessions":[
+  {"power":{"points":[[5,410,1203,0],[300,212.4,87,12],...],"joined":[[300,320,200,0,100]]},"developer_power":{...},"hr":{...},"pace":{...},"climb_rate":{...}}]}
 ```
 
 A point is seconds (metres for `pace`), value, start in the session and seconds standing still (`null`: not known). `joined` has the points that are better across pauses, with the paused seconds at the end, or `null`. `"points":[]` was not recorded, is too short or isn't for that sport. Not calculated is never empty: `efforts` is missing without the option, and `fitjson efforts` gives `"sessions":null` for a document without its records.
@@ -103,7 +103,7 @@ For a truncated or damaged file the output has the messages that could be read. 
 
 ## Best efforts: `BestEfforts`
 
-A second library of the package calculates the best power and heart rate over a duration, the best pace over a distance and the best climb rate of an activity. It is exact (no resampling), linear per duration, and never goes over a pause unless asked.
+A second library of the package calculates the best power and heart rate over a duration, the best pace over a distance and the best climb rate of an activity. It is exact (no resampling), linear per duration, and never goes over a pause unless asked. The power of a foot pod (Stryd), a developer field, has a curve of its own on runs, `developerPower`, never mixed with the watch's.
 
 ```swift
 import FitFileParser

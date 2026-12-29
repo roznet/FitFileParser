@@ -18,7 +18,7 @@
 //        "count": 1664,
 //        "columns": {"timestamp": [...], "heart_rate": [152, null, ...], ...}
 //      },
-//      "efforts": {"version": 5, "sessions": [...]},   only with the option: see FitEfforts.swift
+//      "efforts": {"version": 6, "sessions": [...]},   only with the option: see FitEfforts.swift
 //      "units": {"session": {"total_ascent": "m"}, "record": {"heart_rate": "bpm"}}
 //    }
 //

@@ -36,11 +36,14 @@ One calculation for the ConnectStats app and server (roznet/connectstats#186). I
 - An empty curve doesn't say why (no sensor, too short, not for this sport). "The file couldn't be read" is for the caller to know, from `FitFile.decodeStatus`.
 - No Foundation in the calculation: it builds wherever Swift does.
 
+- **`developerPower` is its own metric, and never fills in for `power`** (roznet/connectstats_server#109): a foot pod and a watch don't measure the same. Any developer field counts that says it is FIT's power (`developer_power`, whatever its name), or that is called `Power` (`developer_Power`). Only running. `Sizes.power` is for both, so `Sizes` didn't change for the app.
+
 ## How it is proved
 
-- `Tests/BestEffortsTests/cases/`: a copy of the 22 files of connectstats_server `setup/efforts_cases/`. **After a new version there: copy them again, change `version`, make the tests pass.**
+- `Tests/BestEffortsTests/cases/`: a copy of the 25 files of connectstats_server `setup/efforts_cases/`. **After a new version there: copy them again, change `version`, make the tests pass.**
 - Every duration against every window, on random activities.
 - When it was written (2026-12-28): the same 506 points as the PHP, to the last digit, on 43 FIT files of this repository and the app's. The output of `fitjson` too, on 44 sessions of such files and 400 random activities (5,629 points).
+- The foot pod curve of `running.fit` (a Stryd) against a separate calculation, second by second.
 - `GoldenTests` pin `activity-efforts` for every sample, and CI compares the static Linux binaries with them.
 
 ## Gotchas
