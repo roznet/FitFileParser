@@ -56,7 +56,7 @@ final class BestEffortsTests: XCTestCase {
     func testSharedCases() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: Self.tests.appendingPathComponent("cases").path)
             .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
-        XCTAssertEqual(names.count, 22)
+        XCTAssertEqual(names.count, 25)
         for name in names {
             let (activity, expected) = try sharedCase(name)
             let curves = BestEfforts.curves(of: activity)
@@ -91,6 +91,44 @@ final class BestEffortsTests: XCTestCase {
 
         let redLight = BestEfforts.curves(of: try sharedCase("standing_still").activity)[0][.power]
         XCTAssertEqual(point(redLight?.points, 300), BestEfforts.Point(size: 300, value: 242.7, start: 300, standingStill: 40))
+    }
+
+    /// A foot pod's power has its own curve, on runs only, whatever the watch measures
+    func testDeveloperPower() throws {
+        let both = BestEfforts.curves(of: try sharedCase("foot_pod_and_watch").activity)[0]
+        XCTAssertEqual(point(both[.power]?.points, 300), BestEfforts.Point(size: 300, value: 400, start: 1000, standingStill: 0))
+        XCTAssertEqual(point(both[.developerPower]?.joined, 300), BestEfforts.Point(size: 300, value: 280, start: 200, standingStill: 0, paused: 100))
+
+        let times = (0 ... 900).map { Optional(1000 + Double($0)) }
+        func curves(_ sport: String, _ columns: [String: [Double?]]) -> [BestEfforts.Metric: BestEfforts.Curve] {
+            return BestEfforts.curves(of: BestEfforts.Activity(sessions: [BestEfforts.Session(sport: sport, startTime: 1000)], events: [],
+                                                               columns: columns.merging(["timestamp": times]) { a, _ in a }))[0]
+        }
+        let pod: [Double?] = times.map { _ in 250 }
+        for key in ["developer_power", "developer_Power"] {
+            XCTAssertEqual(point(curves("running", [key: pod])[.developerPower]?.points, 300)?.value, 250, key)
+            XCTAssertEqual(curves("running", [key: pod])[.power], BestEfforts.Curve(), "\(key) never fills in for power")
+        }
+        XCTAssertEqual(curves("running", ["power": pod])[.developerPower], BestEfforts.Curve(), "nor the other way round")
+        XCTAssertEqual(curves("running", ["developer_power": times.map { _ in 0 }])[.developerPower], BestEfforts.Curve(), "0 W all along")
+        for sport in ["cycling", "walking", "hiking"] {
+            XCTAssertEqual(curves(sport, ["developer_power": pod])[.developerPower], BestEfforts.Curve(), sport)
+        }
+    }
+
+    /// Runs with a Stryd, which says that its field is FIT's power: one that has it, and one where it reads 0 W all along.
+    /// The values are those of a separate calculation, second by second, on the columns of the file.
+    func testDeveloperPowerOfFitFiles() throws {
+        for (name, expected) in [("running", [354, 343.3, 331.6, 308.7, 296.1, 282.2, 269.4, 261.6, 250.4, 245.3, 244.1]), ("sample", [])] {
+            for type in [FitFile.ParsingType.generic, .fast] {
+                let fit = FitFile(data: try Data(contentsOf: Self.samples.appendingPathComponent("\(name).fit")), parsingType: type)
+                let input = BestEfforts.Activity(fitFile: fit)
+                XCTAssertNotNil(input.columns["developer_power"], name)
+                let curves = BestEfforts.curves(of: input)[0]
+                XCTAssertEqual(curves[.developerPower]?.points.map { $0.value }, expected, name)
+                XCTAssertEqual(curves[.power], BestEfforts.Curve(), name)
+            }
+        }
     }
 
     func cycling(_ columns: [String: [Double?]], events: [BestEfforts.Event] = []) -> BestEfforts.Activity {
@@ -203,7 +241,7 @@ final class BestEffortsTests: XCTestCase {
         let sessions = try XCTUnwrap(efforts["sessions"] as? [[String: [String: Any]]], label)
         XCTAssertEqual(sessions.count, curves.count, label)
         for (written, curve) in zip(sessions, curves) {
-            XCTAssertEqual(Set(written.keys), ["power", "hr", "pace", "climb_rate"], label)
+            XCTAssertEqual(Set(written.keys), ["power", "developer_power", "hr", "pace", "climb_rate"], label)
             for metric in BestEfforts.Metric.allCases {
                 let one = try XCTUnwrap(written[metric.rawValue])
                 XCTAssertEqual(points(one["points"]), curve[metric]?.points, "\(label) \(metric)")
@@ -216,7 +254,7 @@ final class BestEffortsTests: XCTestCase {
 
     /// `fitjson efforts` on a document: what the server's tests run the shared cases through
     func testEffortsOfADocument() throws {
-        for name in ["pause", "multisport", "not_recorded", "marathon"] {
+        for name in ["pause", "multisport", "not_recorded", "marathon", "foot_pod_only", "foot_pod_and_watch"] {
             let object = try json(Self.tests.appendingPathComponent("cases/\(name).json"))
             let document = try JSONSerialization.data(withJSONObject: [
                 "messages": ["session": object["sessions"], "event": object["events"]], "records": ["columns": object["columns"]]])
@@ -224,10 +262,10 @@ final class BestEffortsTests: XCTestCase {
         }
         func efforts(_ text: String) -> String? { return FitEfforts.json(document: Data(text.utf8)) }
         let empty = #"{"joined":null,"points":[]}"#
-        XCTAssertEqual(efforts(#"{"messages":{"session":[{"sport":"cycling","start_time":1000}]}}"#), #"{"version":5,"sessions":null}"#, "no records: not calculated")
+        XCTAssertEqual(efforts(#"{"messages":{"session":[{"sport":"cycling","start_time":1000}]}}"#), #"{"version":6,"sessions":null}"#, "no records: not calculated")
         XCTAssertEqual(efforts(#"{"messages":{"session":[{"sport":"cycling","start_time":1000}]},"records":{"count":0,"columns":{}}}"#),
-                       "{\"version\":5,\"sessions\":[{\"climb_rate\":\(empty),\"hr\":\(empty),\"pace\":\(empty),\"power\":\(empty)}]}", "nothing recorded")
-        XCTAssertEqual(efforts(#"{"messages":{},"records":{"count":0,"columns":{}}}"#), #"{"version":5,"sessions":[]}"#)
+                       "{\"version\":6,\"sessions\":[{\"climb_rate\":\(empty),\"developer_power\":\(empty),\"hr\":\(empty),\"pace\":\(empty),\"power\":\(empty)}]}", "nothing recorded")
+        XCTAssertEqual(efforts(#"{"messages":{},"records":{"count":0,"columns":{}}}"#), #"{"version":6,"sessions":[]}"#)
         XCTAssertNil(efforts("[]"))
         XCTAssertNil(efforts("not JSON"))
     }

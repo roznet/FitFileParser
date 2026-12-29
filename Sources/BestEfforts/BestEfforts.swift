@@ -16,11 +16,14 @@ public enum BestEfforts {
 
     /// The definition's version. The server stores nothing when it isn't its `ActivityEfforts::VERSION`. Curves of two
     /// versions don't compare.
-    public static let version = 5
+    public static let version = 6
 
     public enum Metric: String, CaseIterable {
         /// W, over seconds
         case power
+        /// W, over seconds: a developer field, such as a foot pod's (Stryd). Only running. Another measure than `power`,
+        /// so never mixed with it: a file with both has two curves
+        case developerPower = "developer_power"
         /// bpm, over seconds
         case heartRate = "hr"
         /// Seconds, over metres. Only on foot
@@ -36,7 +39,7 @@ public enum BestEfforts {
         public var sessions: [Session]
         public var events: [Event]
         /// One array per field, all of the same length, nil where a record lacks the field. Read: `timestamp`,
-        /// `power`, `heart_rate`, `distance`, `enhanced_speed` or `speed`, `enhanced_altitude` or `altitude`.
+        /// `power`, `developer_power` or `developer_Power`, `heart_rate`, `distance`, `enhanced_speed` or `speed`, `enhanced_altitude` or `altitude`.
         public var columns: [String: [Double?]]
 
         public init(sessions: [Session], events: [Event], columns: [String: [Double?]]) {
@@ -111,7 +114,7 @@ public enum BestEfforts {
 
     /// The durations and distances to calculate. Any will do: each is exact, and doesn't depend on the others.
     public struct Sizes {
-        /// Seconds
+        /// Seconds. For `developerPower` too
         public var power: [Double]
         public var heartRate: [Double]
         public var climbRate: [Double]
@@ -144,6 +147,7 @@ public enum BestEfforts {
     static let highHeartRate = 185.0
     /// The FIT value 0, "not set": altitudes are stored with an offset of 500 m
     static let noAltitude = -500.0
+    static let developerPowerSports: Set<String> = ["running"]
     static let paceSports: Set<String> = ["running", "walking", "hiking"]
     /// m/s. Nobody keeps this up on foot for `tooFastWindow`: a vehicle, or a ride recorded as the wrong sport
     static let tooFast: [String: Double] = ["running": 7, "walking": 5, "hiking": 5, "mountaineering": 5, "snowshoeing": 5]
@@ -199,10 +203,18 @@ public enum BestEfforts {
             }
         }
 
-        let power = values("power") { $0 >= 0 && $0 <= maxPower }
-        // 0 in every record is a device without a power meter, not an effort of 0 W
-        if power.contains(where: { ($0 ?? 0) > 0 }) {
-            curves[.power] = overDurations(line.rises(ofRates: power), sizes.power)
+        func overPower(_ watts: [Double?]) -> Curve {
+            // 0 in every record is a device without a power meter, not an effort of 0 W
+            guard watts.contains(where: { ($0 ?? 0) > 0 }) else { return Curve() }
+            return overDurations(line.rises(ofRates: watts), sizes.power)
+        }
+        func isPower(_ watts: Double) -> Bool { return watts >= 0 && watts <= maxPower }
+
+        let sport = session.sport ?? ""
+        curves[.power] = overPower(values("power", valid: isPower))
+        if developerPowerSports.contains(sport) {
+            // The FIT name when the field says that it is a power, else the name that the app gave it
+            curves[.developerPower] = overPower(values("developer_power", "developer_Power", valid: isPower))
         }
 
         let heartRate = values("heart_rate") { $0 > 0 }
@@ -220,7 +232,6 @@ public enum BestEfforts {
                 distance[k] = furthest
             }
         }
-        let sport = session.sport ?? ""
         let limit = tooFast[sport]
         let carried = limit.map {
             line.tooFast(distance, limit: $0, around: tooFastAround, window: tooFastWindow, fastestStep: fastestStep, stopsWithTimer: true)

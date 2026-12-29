@@ -10,7 +10,8 @@ import FitFileParser
 extension BestEfforts.Activity {
 
     /// The record fields that the calculation reads
-    static let recordFields = ["power", "heart_rate", "distance", "enhanced_speed", "speed", "enhanced_altitude", "altitude"]
+    static let recordFields = ["power", "developer_power", "developer_Power", "heart_rate", "distance", "enhanced_speed", "speed",
+                               "enhanced_altitude", "altitude"]
 
     /// Either parsing type gives the same curves. Check `fitFile.decodeStatus` for a damaged file: this has what could be read.
     public init(fitFile: FitFile) {
